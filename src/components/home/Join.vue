@@ -128,8 +128,10 @@ const joinConsult = async (item: any) => {
             })
             window.open(routeData.href, '_blank')
         }
-    } catch (error) {
+    } catch (error: any) {
         console.error(error)
+        if (error?.response?.status === 404)
+            alert(error.response.data?.message || 'This teleconsultation is not available.')
     }
 };
 </script>

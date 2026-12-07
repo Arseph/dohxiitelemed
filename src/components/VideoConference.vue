@@ -640,8 +640,11 @@ async function startCall() {
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     announceRecording()
   }
-  catch (error) {
+  catch (error: any) {
     console.error(error)
+    // e.g. the physician put this consult on hold (emergency) after the page was opened
+    if (error?.response?.status === 404)
+      alert(error.response.data?.message || 'This teleconsultation is not available.')
   }
 }
 

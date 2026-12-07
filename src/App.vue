@@ -1,85 +1,35 @@
 <script setup lang="ts">
 import { authStorage } from '@/utils/authStorage'
+import NotificationToasts from '@/components/NotificationToasts.vue'
 import ScrollToTop from '@core/components/ScrollToTop.vue'
 import initCore from '@core/initCore'
 import { initConfigStore, useConfigStore } from '@core/stores/config'
 import { hexToRgb } from '@layouts/utils'
-import Pusher from 'pusher-js'
+import { useStore } from 'vuex'
 import { useTheme } from 'vuetify'
 import { useOnlineStatus } from './composables/useOnlineStatus'
 import ComingSoon from './pages/coming-soon.vue'
 const { global } = useTheme()
 initCore()
 initConfigStore()
-interface MyNotification {
-  id: number
-  text: string
-  title: string
-  subtitle: string
-  time: string
-  isSeen: boolean
-}
-onMounted(async () => {
-  const cachedUser =JSON.parse(authStorage.get('auth_user') || '{}')
-  await requestNotificationPermission()
+const store = useStore()
 
-    var pusher = new Pusher('0b758fd17aaeea982810', {
-      cluster: 'ap2'
-    });
-
-    var channel = pusher.subscribe(`my-channel.${cachedUser?.id}`);
-    channel.bind(`my-event.${cachedUser?.id}`, function(data) {
-      // Re-broadcast in-page before showing the desktop notification. showNotification
-      // silently does nothing unless the user granted permission, so anything that
-      // only reacts there would miss the event entirely. Pages that need to refresh
-      // on activity from other users listen for this instead.
-      window.dispatchEvent(new CustomEvent('teleconsult-notification', { detail: data }))
-      showNotification(data.title,data.subtitle)
-    });
-})
-const requestNotificationPermission = async (): Promise<boolean> => {
-  if (!("Notification" in window)) {
-    console.error("This browser does not support desktop notification")
-    return false
+const cachedUserId = () => {
+  try {
+    return JSON.parse(authStorage.get('auth_user') || '{}')?.id ?? null
   }
-
-  if (Notification.permission === "granted") {
-    return true
-  }
-
-  if (Notification.permission !== "denied") {
-    const permission = await Notification.requestPermission()
-    return permission === "granted"
-  }
-
-  return false
-}
-const showNotification = (title: string, body: string) => {
-  if (Notification.permission === "granted") {
-    new Notification(title, {
-      body,
-      icon: "./public/ro12.png",
-    })
-    const saved = localStorage.getItem("notifications")
-    const notifications: MyNotification[] = saved ? JSON.parse(saved) : []
-
-    const newNotification: MyNotification = {
-      id: Date.now(),
-      text: body,
-      title,
-      subtitle: body,
-      time: new Date().toLocaleString(),
-      isSeen: false,
-    }
-
-    notifications.unshift(newNotification)
-    localStorage.setItem("notifications", JSON.stringify(notifications))
-    window.dispatchEvent(new Event("notifications-updated"))
+  catch {
+    return null
   }
 }
-const testNotification = () => {
-  showNotification("DOH XII TELEMEDICINE🚀", "New Teleconsultation Request!")
-}
+
+// Notifications follow whoever is logged in: the bell's list from the server and
+// Firebase push for this device (see composables/useNotifications). Login moves to
+// /homes without a reload, so this watches the user rather than running on mount.
+watch(() => store.getters['auth/user']?.id ?? cachedUserId(), id => {
+  if (id)
+    startNotifications(id)
+}, { immediate: true })
 const configStore = useConfigStore()
 const isUnderMain = false
 
@@ -104,6 +54,7 @@ watch(isOnline, (status) => {
       <div v-else>
         <RouterView />
         <Offline />
+        <NotificationToasts />
         <ScrollToTop />
       </div>
     </VApp>

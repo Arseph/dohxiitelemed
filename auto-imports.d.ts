@@ -12,14 +12,21 @@ declare global {
   const DASHBOARD_FOR_EVERYONE: typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']
   const DASHBOARD_TAB_VISIBLE: typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']
   const EffectScope: typeof import('vue')['EffectScope']
+  const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
+  const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
+  const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
+  const WEEKDAYS: typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
+  const addDayOff: typeof import('./src/composables/usePhysicianSchedule')['addDayOff']
   const alphaDashValidator: typeof import('./src/@core/utils/validators')['alphaDashValidator']
   const alphaValidator: typeof import('./src/@core/utils/validators')['alphaValidator']
+  const apiErrorMessage: typeof import('./src/composables/usePhysicianSchedule')['apiErrorMessage']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const authStorage: typeof import('./src/utils/authStorage')['authStorage']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
   const avatarText: typeof import('./src/@core/utils/formatters')['avatarText']
   const betweenValidator: typeof import('./src/@core/utils/validators')['betweenValidator']
+  const canManageSchedule: typeof import('./src/utils/roles')['canManageSchedule']
   const canSeeDashboard: typeof import('./src/utils/roles')['canSeeDashboard']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
@@ -50,12 +57,26 @@ declare global {
   const defineLoader: typeof import('vue-router/auto')['defineLoader']
   const definePage: typeof import('unplugin-vue-router/runtime')['_definePage']
   const defineStore: typeof import('pinia')['defineStore']
+  const dismissToast: typeof import('./src/composables/useNotifications')['dismissToast']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
   const emailValidator: typeof import('./src/@core/utils/validators')['emailValidator']
+  const enablePush: typeof import('./src/composables/useNotifications')['enablePush']
   const extendRef: typeof import('@vueuse/core')['extendRef']
+  const fetchMySchedule: typeof import('./src/composables/usePhysicianSchedule')['fetchMySchedule']
+  const fetchNotifications: typeof import('./src/composables/useNotifications')['fetchNotifications']
+  const fetchPhysicianSchedule: typeof import('./src/composables/usePhysicianSchedule')['fetchPhysicianSchedule']
+  const fetchPhysicians: typeof import('./src/composables/usePhysicianSchedule')['fetchPhysicians']
+  const fetchSlots: typeof import('./src/composables/usePhysicianSchedule')['fetchSlots']
+  const firebaseConfig: typeof import('./src/utils/firebase')['firebaseConfig']
+  const firebaseConfigured: typeof import('./src/utils/firebase')['firebaseConfigured']
+  const firebaseVapidKey: typeof import('./src/utils/firebase')['firebaseVapidKey']
   const formatDate: typeof import('./src/@core/utils/formatters')['formatDate']
+  const formatDateLong: typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']
+  const formatDateShort: typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']
   const formatDateToMonthShort: typeof import('./src/@core/utils/formatters')['formatDateToMonthShort']
+  const formatTime: typeof import('./src/composables/usePhysicianSchedule')['formatTime']
+  const formatWindow: typeof import('./src/composables/usePhysicianSchedule')['formatWindow']
   const getActivePinia: typeof import('pinia')['getActivePinia']
   const getAuthToken: typeof import('./src/utils/authStorage')['getAuthToken']
   const getCurrentInstance: typeof import('vue')['getCurrentInstance']
@@ -72,10 +93,12 @@ declare global {
   const isEmptyArray: typeof import('./src/@core/utils/helpers')['isEmptyArray']
   const isNullOrUndefined: typeof import('./src/@core/utils/helpers')['isNullOrUndefined']
   const isObject: typeof import('./src/@core/utils/helpers')['isObject']
+  const isPhysician: typeof import('./src/utils/roles')['isPhysician']
   const isProxy: typeof import('vue')['isProxy']
   const isReactive: typeof import('vue')['isReactive']
   const isReadonly: typeof import('vue')['isReadonly']
   const isRef: typeof import('vue')['isRef']
+  const isScheduleAdmin: typeof import('./src/utils/roles')['isScheduleAdmin']
   const isToday: typeof import('./src/@core/utils/helpers')['isToday']
   const kFormatter: typeof import('./src/@core/utils/formatters')['kFormatter']
   const lengthValidator: typeof import('./src/@core/utils/validators')['lengthValidator']
@@ -88,8 +111,10 @@ declare global {
   const mapState: typeof import('pinia')['mapState']
   const mapStores: typeof import('pinia')['mapStores']
   const mapWritableState: typeof import('pinia')['mapWritableState']
+  const markNotifications: typeof import('./src/composables/useNotifications')['markNotifications']
   const markRaw: typeof import('vue')['markRaw']
   const nextTick: typeof import('vue')['nextTick']
+  const notificationStyle: typeof import('./src/composables/useNotifications')['notificationStyle']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
   const onBeforeRouteLeave: typeof import('vue-router/auto')['onBeforeRouteLeave']
@@ -133,17 +158,22 @@ declare global {
   const regexValidator: typeof import('./src/@core/utils/validators')['regexValidator']
   const registerPlugins: typeof import('./src/@core/utils/plugins')['registerPlugins']
   const registerPlugins_: typeof import('./src/@core/utils/plugins')['registerPlugins_']
+  const removeDayOff: typeof import('./src/composables/usePhysicianSchedule')['removeDayOff']
+  const removeNotification: typeof import('./src/composables/useNotifications')['removeNotification']
   const requiredValidator: typeof import('./src/@core/utils/validators')['requiredValidator']
   const resolveComponent: typeof import('vue')['resolveComponent']
   const resolveRef: typeof import('@vueuse/core')['resolveRef']
   const resolveUnref: typeof import('@vueuse/core')['resolveUnref']
   const resolveVuetifyTheme: typeof import('./src/@core/utils/vuetify')['resolveVuetifyTheme']
+  const saveAvailability: typeof import('./src/composables/usePhysicianSchedule')['saveAvailability']
   const setActivePinia: typeof import('pinia')['setActivePinia']
   const setMapStoreSuffix: typeof import('pinia')['setMapStoreSuffix']
   const shallowReactive: typeof import('vue')['shallowReactive']
   const shallowReadonly: typeof import('vue')['shallowReadonly']
   const shallowRef: typeof import('vue')['shallowRef']
   const showDashboardTab: typeof import('./src/utils/roles')['showDashboardTab']
+  const startNotifications: typeof import('./src/composables/useNotifications')['startNotifications']
+  const stopNotifications: typeof import('./src/composables/useNotifications')['stopNotifications']
   const storeToRefs: typeof import('pinia')['storeToRefs']
   const syncRef: typeof import('@vueuse/core')['syncRef']
   const syncRefs: typeof import('@vueuse/core')['syncRefs']
@@ -274,6 +304,7 @@ declare global {
   const useMutationObserver: typeof import('@vueuse/core')['useMutationObserver']
   const useNavigatorLanguage: typeof import('@vueuse/core')['useNavigatorLanguage']
   const useNetwork: typeof import('@vueuse/core')['useNetwork']
+  const useNotifications: typeof import('./src/composables/useNotifications')['useNotifications']
   const useNow: typeof import('@vueuse/core')['useNow']
   const useObjectUrl: typeof import('@vueuse/core')['useObjectUrl']
   const useOffsetPagination: typeof import('@vueuse/core')['useOffsetPagination']
@@ -393,14 +424,21 @@ declare module 'vue' {
     readonly DASHBOARD_FOR_EVERYONE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']>
     readonly DASHBOARD_TAB_VISIBLE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
+    readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
+    readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
+    readonly WEEKDAYS: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
+    readonly addDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['addDayOff']>
     readonly alphaDashValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['alphaDashValidator']>
     readonly alphaValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['alphaValidator']>
+    readonly apiErrorMessage: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['apiErrorMessage']>
     readonly asyncComputed: UnwrapRef<typeof import('@vueuse/core')['asyncComputed']>
     readonly authStorage: UnwrapRef<typeof import('./src/utils/authStorage')['authStorage']>
     readonly autoResetRef: UnwrapRef<typeof import('@vueuse/core')['autoResetRef']>
     readonly avatarText: UnwrapRef<typeof import('./src/@core/utils/formatters')['avatarText']>
     readonly betweenValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['betweenValidator']>
+    readonly canManageSchedule: UnwrapRef<typeof import('./src/utils/roles')['canManageSchedule']>
     readonly canSeeDashboard: UnwrapRef<typeof import('./src/utils/roles')['canSeeDashboard']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly computedAsync: UnwrapRef<typeof import('@vueuse/core')['computedAsync']>
@@ -431,12 +469,26 @@ declare module 'vue' {
     readonly defineLoader: UnwrapRef<typeof import('vue-router/auto')['defineLoader']>
     readonly definePage: UnwrapRef<typeof import('unplugin-vue-router/runtime')['_definePage']>
     readonly defineStore: UnwrapRef<typeof import('pinia')['defineStore']>
+    readonly dismissToast: UnwrapRef<typeof import('./src/composables/useNotifications')['dismissToast']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
     readonly emailValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['emailValidator']>
+    readonly enablePush: UnwrapRef<typeof import('./src/composables/useNotifications')['enablePush']>
     readonly extendRef: UnwrapRef<typeof import('@vueuse/core')['extendRef']>
+    readonly fetchMySchedule: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['fetchMySchedule']>
+    readonly fetchNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['fetchNotifications']>
+    readonly fetchPhysicianSchedule: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['fetchPhysicianSchedule']>
+    readonly fetchPhysicians: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['fetchPhysicians']>
+    readonly fetchSlots: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['fetchSlots']>
+    readonly firebaseConfig: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfig']>
+    readonly firebaseConfigured: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfigured']>
+    readonly firebaseVapidKey: UnwrapRef<typeof import('./src/utils/firebase')['firebaseVapidKey']>
     readonly formatDate: UnwrapRef<typeof import('./src/@core/utils/formatters')['formatDate']>
+    readonly formatDateLong: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']>
+    readonly formatDateShort: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']>
     readonly formatDateToMonthShort: UnwrapRef<typeof import('./src/@core/utils/formatters')['formatDateToMonthShort']>
+    readonly formatTime: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatTime']>
+    readonly formatWindow: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatWindow']>
     readonly getActivePinia: UnwrapRef<typeof import('pinia')['getActivePinia']>
     readonly getAuthToken: UnwrapRef<typeof import('./src/utils/authStorage')['getAuthToken']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
@@ -452,10 +504,12 @@ declare module 'vue' {
     readonly isEmptyArray: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmptyArray']>
     readonly isNullOrUndefined: UnwrapRef<typeof import('./src/@core/utils/helpers')['isNullOrUndefined']>
     readonly isObject: UnwrapRef<typeof import('./src/@core/utils/helpers')['isObject']>
+    readonly isPhysician: UnwrapRef<typeof import('./src/utils/roles')['isPhysician']>
     readonly isProxy: UnwrapRef<typeof import('vue')['isProxy']>
     readonly isReactive: UnwrapRef<typeof import('vue')['isReactive']>
     readonly isReadonly: UnwrapRef<typeof import('vue')['isReadonly']>
     readonly isRef: UnwrapRef<typeof import('vue')['isRef']>
+    readonly isScheduleAdmin: UnwrapRef<typeof import('./src/utils/roles')['isScheduleAdmin']>
     readonly isToday: UnwrapRef<typeof import('./src/@core/utils/helpers')['isToday']>
     readonly kFormatter: UnwrapRef<typeof import('./src/@core/utils/formatters')['kFormatter']>
     readonly lengthValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['lengthValidator']>
@@ -468,8 +522,10 @@ declare module 'vue' {
     readonly mapState: UnwrapRef<typeof import('pinia')['mapState']>
     readonly mapStores: UnwrapRef<typeof import('pinia')['mapStores']>
     readonly mapWritableState: UnwrapRef<typeof import('pinia')['mapWritableState']>
+    readonly markNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['markNotifications']>
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
+    readonly notificationStyle: UnwrapRef<typeof import('./src/composables/useNotifications')['notificationStyle']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
     readonly onBeforeRouteLeave: UnwrapRef<typeof import('vue-router/auto')['onBeforeRouteLeave']>
@@ -511,17 +567,22 @@ declare module 'vue' {
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
     readonly regexValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['regexValidator']>
     readonly registerPlugins: UnwrapRef<typeof import('./src/@core/utils/plugins')['registerPlugins']>
+    readonly removeDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['removeDayOff']>
+    readonly removeNotification: UnwrapRef<typeof import('./src/composables/useNotifications')['removeNotification']>
     readonly requiredValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['requiredValidator']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
     readonly resolveRef: UnwrapRef<typeof import('@vueuse/core')['resolveRef']>
     readonly resolveUnref: UnwrapRef<typeof import('@vueuse/core')['resolveUnref']>
     readonly resolveVuetifyTheme: UnwrapRef<typeof import('./src/@core/utils/vuetify')['resolveVuetifyTheme']>
+    readonly saveAvailability: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['saveAvailability']>
     readonly setActivePinia: UnwrapRef<typeof import('pinia')['setActivePinia']>
     readonly setMapStoreSuffix: UnwrapRef<typeof import('pinia')['setMapStoreSuffix']>
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>
     readonly showDashboardTab: UnwrapRef<typeof import('./src/utils/roles')['showDashboardTab']>
+    readonly startNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['startNotifications']>
+    readonly stopNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['stopNotifications']>
     readonly storeToRefs: UnwrapRef<typeof import('pinia')['storeToRefs']>
     readonly syncRef: UnwrapRef<typeof import('@vueuse/core')['syncRef']>
     readonly syncRefs: UnwrapRef<typeof import('@vueuse/core')['syncRefs']>
@@ -649,6 +710,7 @@ declare module 'vue' {
     readonly useMutationObserver: UnwrapRef<typeof import('@vueuse/core')['useMutationObserver']>
     readonly useNavigatorLanguage: UnwrapRef<typeof import('@vueuse/core')['useNavigatorLanguage']>
     readonly useNetwork: UnwrapRef<typeof import('@vueuse/core')['useNetwork']>
+    readonly useNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['useNotifications']>
     readonly useNow: UnwrapRef<typeof import('@vueuse/core')['useNow']>
     readonly useObjectUrl: UnwrapRef<typeof import('@vueuse/core')['useObjectUrl']>
     readonly useOffsetPagination: UnwrapRef<typeof import('@vueuse/core')['useOffsetPagination']>

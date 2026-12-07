@@ -1,8 +1,8 @@
 <script lang="ts" setup>
 import { useStore } from 'vuex'
 import QrCodeScanner from './QrCodeScanner.vue'
-import baseNavItems, { dashboardNavItems } from '@/navigation/vertical'
-import { showDashboardTab } from '@/utils/roles'
+import baseNavItems, { dashboardNavItems, scheduleNavItems } from '@/navigation/vertical'
+import { canManageSchedule, showDashboardTab } from '@/utils/roles'
 import { themeConfig } from '@themeConfig'
 
 // Components
@@ -15,12 +15,19 @@ import NavBarI18n from '@core/components/I18n.vue'
 // @layouts plugin
 import { VerticalNavLayout } from '@layouts'
 
-// Statistics Dashboard tab, when showDashboardTab allows it (hidden for now)
+// Statistics Dashboard tab when showDashboardTab allows it (hidden for now), and
+// My Schedule for physicians and admins
 const store = useStore()
 
-const navItems = computed(() => showDashboardTab(store.getters['auth/user']?.level)
-  ? [...dashboardNavItems, ...baseNavItems]
-  : baseNavItems)
+const navItems = computed(() => {
+  const user = store.getters['auth/user']
+
+  return [
+    ...(showDashboardTab(user?.level) ? dashboardNavItems : []),
+    ...baseNavItems,
+    ...(canManageSchedule(user) ? scheduleNavItems : []),
+  ]
+})
 
 // SECTION: Loading Indicator
 const isFallbackStateActive = ref(false)
