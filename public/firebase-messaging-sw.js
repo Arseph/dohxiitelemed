@@ -26,7 +26,8 @@ self.addEventListener('push', event => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
 
-    // Open tabs refresh their lists and the bell
+    // Open tabs refresh their lists and the bell, and show an in-app toast; the
+    // system pop-up below still shows too
     windows.forEach(client => client.postMessage({ type: 'telemed-push', data }))
 
     await self.registration.showNotification(title, {

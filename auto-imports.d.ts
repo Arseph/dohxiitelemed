@@ -14,6 +14,7 @@ declare global {
   const EffectScope: typeof import('vue')['EffectScope']
   const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
   const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
+  const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
   const WEEKDAYS: typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const addDayOff: typeof import('./src/composables/usePhysicianSchedule')['addDayOff']
@@ -56,6 +57,7 @@ declare global {
   const defineLoader: typeof import('vue-router/auto')['defineLoader']
   const definePage: typeof import('unplugin-vue-router/runtime')['_definePage']
   const defineStore: typeof import('pinia')['defineStore']
+  const dismissToast: typeof import('./src/composables/useNotifications')['dismissToast']
   const eagerComputed: typeof import('@vueuse/core')['eagerComputed']
   const effectScope: typeof import('vue')['effectScope']
   const emailValidator: typeof import('./src/@core/utils/validators')['emailValidator']
@@ -112,6 +114,7 @@ declare global {
   const markNotifications: typeof import('./src/composables/useNotifications')['markNotifications']
   const markRaw: typeof import('vue')['markRaw']
   const nextTick: typeof import('vue')['nextTick']
+  const notificationStyle: typeof import('./src/composables/useNotifications')['notificationStyle']
   const onActivated: typeof import('vue')['onActivated']
   const onBeforeMount: typeof import('vue')['onBeforeMount']
   const onBeforeRouteLeave: typeof import('vue-router/auto')['onBeforeRouteLeave']
@@ -423,6 +426,7 @@ declare module 'vue' {
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
     readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
+    readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
     readonly WEEKDAYS: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly addDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['addDayOff']>
@@ -465,6 +469,7 @@ declare module 'vue' {
     readonly defineLoader: UnwrapRef<typeof import('vue-router/auto')['defineLoader']>
     readonly definePage: UnwrapRef<typeof import('unplugin-vue-router/runtime')['_definePage']>
     readonly defineStore: UnwrapRef<typeof import('pinia')['defineStore']>
+    readonly dismissToast: UnwrapRef<typeof import('./src/composables/useNotifications')['dismissToast']>
     readonly eagerComputed: UnwrapRef<typeof import('@vueuse/core')['eagerComputed']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
     readonly emailValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['emailValidator']>
@@ -520,6 +525,7 @@ declare module 'vue' {
     readonly markNotifications: UnwrapRef<typeof import('./src/composables/useNotifications')['markNotifications']>
     readonly markRaw: UnwrapRef<typeof import('vue')['markRaw']>
     readonly nextTick: UnwrapRef<typeof import('vue')['nextTick']>
+    readonly notificationStyle: UnwrapRef<typeof import('./src/composables/useNotifications')['notificationStyle']>
     readonly onActivated: UnwrapRef<typeof import('vue')['onActivated']>
     readonly onBeforeMount: UnwrapRef<typeof import('vue')['onBeforeMount']>
     readonly onBeforeRouteLeave: UnwrapRef<typeof import('vue-router/auto')['onBeforeRouteLeave']>

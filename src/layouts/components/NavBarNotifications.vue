@@ -5,17 +5,6 @@ import type { Notification } from '@layouts/types'
 // by Firebase push (or polling where push isn't available). See useNotifications.
 const { items, markNotifications, removeNotification, openLink } = useNotifications()
 
-const ICONS: Record<string, { icon: string; color: string }> = {
-  request: { icon: 'tabler-calendar-plus', color: 'info' },
-  accepted: { icon: 'tabler-calendar-check', color: 'success' },
-  declined: { icon: 'tabler-calendar-x', color: 'error' },
-  reconfirm: { icon: 'tabler-alert-triangle', color: 'warning' },
-  unavailable: { icon: 'tabler-calendar-off', color: 'warning' },
-  started: { icon: 'tabler-video', color: 'success' },
-  finished: { icon: 'tabler-video-off', color: 'secondary' },
-  reminder: { icon: 'tabler-bell-ringing', color: 'primary' },
-}
-
 const timeAgo = (iso: string) => {
   const then = new Date(iso)
   const mins = Math.round((Date.now() - then.getTime()) / 60000)
@@ -35,7 +24,7 @@ const notifications = computed<Notification[]>(() => items.value.map(n => ({
   subtitle: n.body ?? '',
   time: timeAgo(n.created_at),
   isSeen: !!n.read_at,
-  ...(ICONS[n.type] ?? { icon: 'tabler-bell', color: 'primary' }),
+  ...notificationStyle(n.type),
 }) as Notification))
 
 const handleNotificationClick = (notification: Notification) => {

@@ -1,7 +1,25 @@
+const crypto = require('node:crypto')
+const fs = require('node:fs')
 const http = require('node:http')
+const path = require('node:path')
 const express = require('express')
 const socketIo = require('socket.io')
 const cors = require('cors')
+
+// Settings from signaling-server/.env (not committed), e.g.
+//   REALTIME_SECRET=<the same value as the backend's REALTIME_SECRET>
+//   PORT=3000
+try {
+  fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/).forEach(line => {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/)
+    if (m && process.env[m[1]] === undefined)
+      process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2')
+  })
+}
+catch {}
+
+const REALTIME_SECRET = process.env.REALTIME_SECRET || ''
+const PORT = Number(process.env.PORT) || 3000
 
 const app = express()
 
@@ -17,8 +35,36 @@ const io = socketIo(httpServer, {
   },
 })
 
+// ---- Live notification signals ----
+// The backend calls this after saving a notification; the user's open tabs then
+// fetch their notifications from the API. Only a "check now" signal goes through
+// here, never the notification itself. LIVE: only /socket.io/ is reverse-proxied,
+// so this route is reachable from the backend on the same host only.
+const sameSecret = given => {
+  const a = Buffer.from(String(given || ''))
+  const b = Buffer.from(REALTIME_SECRET)
+
+  return REALTIME_SECRET !== '' && a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+app.post('/internal/notify', express.json({ limit: '1kb' }), (req, res) => {
+  if (!sameSecret(req.get('X-Realtime-Secret')))
+    return res.sendStatus(403)
+  const room = req.body?.room
+  if (typeof room !== 'string' || !/^[a-f0-9]{64}$/.test(room))
+    return res.sendStatus(422)
+  io.to(`notify:${room}`).emit('notifications')
+  res.sendStatus(204)
+})
+
 io.on('connection', socket => {
   console.log('Client connected:', socket.id)
+
+  // A logged-in tab listens on its private room (from GET /api/notifications)
+  socket.on('watch-notifications', channel => {
+    if (typeof channel === 'string' && /^[a-f0-9]{64}$/.test(channel))
+      socket.join(`notify:${channel}`)
+  })
 
   let currentRoom = null // ✅ track room per socket
 
@@ -82,10 +128,10 @@ io.on('connection', socket => {
 
 // LIVE: bound to loopback only — the web server reverse-proxies /socket.io/
 // (and its WebSocket upgrade) to this port. Do not expose 3000 publicly.
-httpServer.listen(3000, '127.0.0.1', () => {
-  console.log('Socket.IO server running on port 3000')
+httpServer.listen(PORT, '127.0.0.1', () => {
+  console.log(`Socket.IO server running on port ${PORT}`)
 })
 
-// httpServer.listen(3000, '0.0.0.0', () => { // local testing - reachable from phone too
-//   console.log('Socket.IO server running on port 3000')
+// httpServer.listen(PORT, '0.0.0.0', () => { // local testing - reachable from phone too
+//   console.log(`Socket.IO server running on port ${PORT}`)
 // })

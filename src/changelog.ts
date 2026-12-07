@@ -7,6 +7,17 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '1.8.1',
+    changes: [
+      'New notifications pop up inside Telemed straight away, even if browser notifications are off.',
+      'Pop-ups are colour-coded by type, with an Open button and a countdown that pauses while you hover or are in another tab.',
+      'At most three pop-ups at a time; extra ones are grouped into "N more notifications".',
+      'A short chime for new requests and reminders when browser notifications are off.',
+      'The browser tab shows how many notifications are unread.',
+      'Old notifications are cleared automatically: read ones after 30 days, all after 90 days.',
+    ],
+  },
+  {
     version: '1.8.0',
     changes: [
       'Doctors set their weekly teleconsultation hours and days off under My Schedule (doctors and admins only).',

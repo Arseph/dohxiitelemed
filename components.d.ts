@@ -60,6 +60,7 @@ declare module 'vue' {
     Loading: typeof import('./src/components/snackbars/loading.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']
     Notifications: typeof import('./src/@core/components/Notifications.vue')['default']
+    NotificationToasts: typeof import('./src/components/NotificationToasts.vue')['default']
     Offline: typeof import('./src/@core/components/Offline.vue')['default']
     PaymentProvidersDialog: typeof import('./src/components/dialogs/PaymentProvidersDialog.vue')['default']
     Pending: typeof import('./src/components/home/Pending.vue')['default']
