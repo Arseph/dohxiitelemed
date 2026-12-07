@@ -1,4 +1,3 @@
-import { useOnlineStatus } from '@/composables/useOnlineStatus';
 import { axiosIns } from '@/plugins/axios';
 import { authStorage } from '@/utils/authStorage';
 import type { Commit, Dispatch, Module } from 'vuex';
@@ -17,6 +16,8 @@ interface User {
   license_no?: string | null;
   picture?: string | null;
   facility?: { id: number; facilityname: string } | null;
+  doc_cat_id?: number | null;
+  doccat?: { id: number; category_name: string } | null;
   level: string;
   last_login: string | null;
   login_status: string;
@@ -101,28 +102,23 @@ const auth: Module<AuthState, RootState> = {
         throw error
       }
     },
+    // With a cached user the app starts from the cache (works offline), then
+    // refreshes it from the server in the background so new fields, such as the
+    // physician category the scheduling menu needs, arrive without a re-login.
+    // Without a cache the user has to come from the server.
     async user({ commit }: { commit: Commit }): Promise<void> {
-      const { isOnline } = useOnlineStatus()
       const cachedUser = authStorage.get('auth_user')
       try {
-        if(!cachedUser) {
-          if (isOnline.value) {
-            const { data } = await axiosIns.get('/api/employee/me')
-            commit('SET_USER', data)
-          } else {
-            if (cachedUser) {
-              commit('SET_USER', JSON.parse(cachedUser))
-            }
+        if (cachedUser) {
+          commit('SET_USER', JSON.parse(cachedUser))
+          if (navigator.onLine) {
+            axiosIns.get('/api/employee/me')
+              .then(({ data }) => commit('SET_USER', data))
+              .catch(() => { /* keep the cached user */ })
           }
         } else {
-          if (!isOnline.value) {
-            const { data } = await axiosIns.get('/api/employee/me')
-            commit('SET_USER', data)
-          } else {
-            if (cachedUser) {
-              commit('SET_USER', JSON.parse(cachedUser))
-            }
-          }
+          const { data } = await axiosIns.get('/api/employee/me')
+          commit('SET_USER', data)
         }
       } catch {
         commit('SET_USER', null)
@@ -147,6 +143,12 @@ const auth: Module<AuthState, RootState> = {
     },
 
     async logout({ commit }: { commit: Commit }): Promise<void> {
+      // Stop pushing to this device while the session can still authenticate the call.
+      // Dynamic import: the notifications module imports the router, which imports this store.
+      try {
+        const { stopNotifications } = await import('@/composables/useNotifications')
+        await stopNotifications()
+      } catch (_) {}
       try {
         await axiosIns.get('/api/auth/logout')
       } catch (_) {}

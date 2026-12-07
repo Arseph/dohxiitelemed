@@ -34,14 +34,30 @@
         </VBadge>
       </template>
 
+      <template #item.schedule="{ item }">
+        <span v-if="item.sched_date" class="text-no-wrap">
+          {{ formatDateShort(String(item.sched_date).slice(0, 10)) }}, {{ formatTime(item.sched_from) }}
+        </span>
+        <span v-else class="text-medium-emphasis">Not set</span>
+      </template>
+
       <template #item.status="{ item }">
+        <div class="py-2">
         <VChip
-            :color="resolveStatusVariant(item.status).color"
+            :color="resolveStatusVariant(item).color"
             class="font-weight-medium"
             size="small"
         >
-            {{ resolveStatusVariant(item.status).text }}
+            {{ resolveStatusVariant(item).text }}
         </VChip>
+        <!-- Why it was rejected, or why it needs re-confirming -->
+        <div
+          v-if="item.remarks && (item.status === 'Declined' || isReconfirm(item))"
+          class="text-body-2 text-medium-emphasis text-wrap mt-1"
+        >
+          {{ item.remarks }}
+        </div>
+        </div>
       </template>
     </VDataTable>
   </div>
@@ -60,6 +76,7 @@ const selectedItem = ref([])
 const headers = [
   { title: "Chief Complaint", key: "title" },
   { title: "Facility", key: "facility" },
+  { title: "Schedule", key: "schedule", sortable: false },
   { title: "Status", key: "status", sortable: false },
 ]
 
@@ -70,12 +87,21 @@ const filteredData = computed(() => {
     item.facility.facilityname.toLowerCase().includes(search.value.toLowerCase())
   )
 })
-const resolveStatusVariant = (status: string) => {
+// Accepted, then put back on hold by the physician's emergency/unavailability
+const isReconfirm = (item: any) => item.status === 'Pending' && !!item.meet_id
+
+const resolveStatusVariant = (item: any) => {
+  const status = item.status
   if (status === 'Accept')
     return { color: 'success', text: 'Accepted' }
+  else if (isReconfirm(item))
+    return { color: 'warning', text: 'Needs re-confirmation' }
   else if (status === 'Pending')
     return { color: 'warning', text: 'Pending' }
+  else if (status === 'Declined')
+    return { color: 'error', text: 'Declined' }
   else
     return { color: 'info', text: 'N/A' }
 }
 </script>
+

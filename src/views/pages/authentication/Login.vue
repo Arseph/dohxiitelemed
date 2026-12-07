@@ -62,10 +62,15 @@ const submit = async () => {
     if (!error.response) {
       alertMessage.value = 'Unable to reach the server. Please check your connection and try again.'
     }
+    else if (error.response.data?.has_token) {
+      alertMessage.value = 'Account logged in to another device. Please contact administrator.'
+    }
+    else if (error.response.status === 401 || error.response.status === 422) {
+      alertMessage.value = 'Invalid username or password. Please try again.'
+    }
     else {
-      alertMessage.value = error.response.data?.has_token
-        ? 'Account logged in to another device. Please contact administrator.'
-        : 'Invalid username or password. Please try again.'
+      // Not a wrong password: the server, or something in between such as a VPN or proxy, failed
+      alertMessage.value = `The server could not sign you in (error ${error.response.status}). Please try again, or check your VPN/network.`
     }
 
     showAlert.value = true

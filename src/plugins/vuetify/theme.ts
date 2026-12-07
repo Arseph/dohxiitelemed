@@ -9,6 +9,7 @@ export const themes: Record<string, ThemeDefinition> = {
     colors: {
       'primary': staticPrimaryColor,
       'on-primary': '#fff',
+      'accent': '#285c4d', // primary for text, outlines and tonal fills
       'primary-darken-1': '#675DD8',
       'secondary': '#808390',
       'on-secondary': '#fff',
@@ -83,6 +84,7 @@ export const themes: Record<string, ThemeDefinition> = {
     colors: {
       'primary': staticPrimaryColor,
       'on-primary': '#fff',
+      'accent': '#74C9AA', // primary for text, outlines and tonal fills; lighter so it reads on dark
       'primary-darken-1': '#675DD8',
       'secondary': '#808390',
       'on-secondary': '#fff',

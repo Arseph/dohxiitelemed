@@ -3,62 +3,137 @@ import { cStatus } from "@/components/snackbars/cStatus";
 import ErrorSnackbar from '@/components/snackbars/errors.vue';
 import SuccessSnackbar from '@/components/snackbars/success.vue';
 import { axiosIns } from '@/plugins/axios';
-import { ref } from 'vue';
 const props = defineProps<{
-  data: any[]
+  data: any
 }>()
 const { isError, errorMessage, isSuccess, successMessage } = cStatus()
-const patient = props.data.patFname + ' ' + props.data.patLname
+const patient = [props.data.patFname, props.data.patLname].filter(Boolean).join(' ')
 const chiefComplaint = props.data.title
 
-// Teleconsultation scheduling
-const teleDate = ref<string | null>(null)
-const duration = ref('15 Minutes')
-const time = ref<string | null>(null)
+// The slot the requester picked from this physician's availability.
+// Older requests (made before scheduling existed) have none.
+const requestedSlot = computed(() => props.data.sched_date && props.data.sched_from
+  ? { date: String(props.data.sched_date).slice(0, 10), from: String(props.data.sched_from).slice(0, 5), to: String(props.data.sched_to ?? '').slice(0, 5) }
+  : null)
 
+// An accepted teleconsult put back here by the physician's emergency/unavailability
+const isReconfirm = computed(() => !!props.data.meet_id)
+
+// Is the requested time still possible (not inside a day off / emergency, not taken)?
+const requestedOk = ref<boolean | null>(null)
+
+// 'requested' | 'slot' (another open slot) | 'custom' (any time)
+const mode = ref<'requested' | 'slot' | 'custom'>(requestedSlot.value ? 'requested' : 'slot')
+
+onMounted(async () => {
+  if (!requestedSlot.value)
+    return
+  try {
+    const res = await fetchSlots(props.data.doctor_id, requestedSlot.value.date, props.data.id)
+    const slot = res.date === requestedSlot.value.date
+      ? res.slots.find(s => s.from === requestedSlot.value!.from)
+      : null
+
+    // Missing from the list (whole day off, hours changed, too soon) means it can't be kept
+    requestedOk.value = slot ? slot.available : false
+  }
+  catch {
+    requestedOk.value = true
+  }
+  if (requestedOk.value === false)
+    mode.value = 'slot'
+})
+
+// Another time from the physician's own open slots
+const pickedSlot = ref<{ date: string; from: string; to: string } | null>(null)
+
+// Any time (fallback, e.g. when no hours are set)
+const teleDate = ref<string | null>(null)
+const duration = ref('30 Minutes')
+const time = ref<string | null>(null)
 const durations = ['15 Minutes', '30 Minutes', '45 Minutes', '60 Minutes']
+
+const minutesBetween = (from: string, to: string) => {
+  const [fh, fm] = from.split(':').map(Number)
+  const [th, tm] = to.split(':').map(Number)
+
+  return th * 60 + tm - (fh * 60 + fm)
+}
 
 const emit = defineEmits<{
   (e: 'close'): void
 }>()
 
 const isSubmitting = ref(false)
-const isAccepted = ref(false)
+const isDone = ref(false)
+
+const canAccept = computed(() => {
+  if (mode.value === 'requested')
+    return requestedOk.value !== false
+  if (mode.value === 'slot')
+    return !!pickedSlot.value
+
+  return !!teleDate.value && !!time.value
+})
 
 const handleAccept = async () => {
 
-  if (isSubmitting.value || isAccepted.value) return
+  if (isSubmitting.value || isDone.value || !canAccept.value) return
 
   try {
     isSubmitting.value = true
 
-    const cleanDuration = duration.value.replace(' Minutes', '').trim()
+    const body: Record<string, string | number> = { action: 'Accept' }
+    if (mode.value === 'slot' && pickedSlot.value) {
+      body.date_from = pickedSlot.value.date
+      body.time = pickedSlot.value.from
+      body.duration = minutesBetween(pickedSlot.value.from, pickedSlot.value.to)
+    }
+    else if (mode.value === 'custom') {
+      body.date_from = teleDate.value!
+      body.time = time.value!
+      body.duration = duration.value.replace(' Minutes', '').trim()
+    }
 
-    const response = await axiosIns.post(
-      `/api/accept-decline-meeting/${props.data.id}`,
-      {
-        action: 'Accept',
-        date_from: teleDate.value,
-        duration: cleanDuration,
-        time: time.value
-      }
-    )
+    await axiosIns.post(`/api/accept-decline-meeting/${props.data.id}`, body)
     successMessage.value = "Successfully Accepted Teleconsultation."
     isSuccess.value = true
-    isAccepted.value = true
+    isDone.value = true
 
     setTimeout(() => emit('close'), 800)
   } catch (error) {
-    errorMessage.value = error.response?.data?.message ||
-      "Something went wrong. Please try again.";
-    isError.value = !isError.value
+    errorMessage.value = apiErrorMessage(error)
+    isError.value = true
   } finally {
     isSubmitting.value = false
   }
 }
 
-const handleDecline = () => {
-  alert(`Can't Decline Teleconsultation!, Try again later`)
+// Rejecting needs a reason: the requester sees it under My Requests.
+// It also frees the held slot for other requesters.
+const declineDialog = ref(false)
+const declineReason = ref('')
+
+const handleDecline = async () => {
+  if (isSubmitting.value || isDone.value || !declineReason.value.trim()) return
+
+  try {
+    isSubmitting.value = true
+    await axiosIns.post(`/api/accept-decline-meeting/${props.data.id}`, {
+      action: 'Declined',
+      remarks: declineReason.value.trim(),
+    })
+    declineDialog.value = false
+    successMessage.value = 'Request rejected. The requester has been notified.'
+    isSuccess.value = true
+    isDone.value = true
+    setTimeout(() => emit('close'), 800)
+  } catch (error) {
+    errorMessage.value = apiErrorMessage(error)
+    isError.value = true
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 const formatDate = (date: Date | string | null) => {
@@ -77,38 +152,92 @@ const formatDate = (date: Date | string | null) => {
 </script>
 
 <template>
-  <VCardText>
-    <div><strong>Facility:</strong> {{ props.data.facility.facilityname }}</div>
-    <div><strong>Date and Time Requested:</strong> {{ formatDate(props.data.reqDate) }}</div>
+  <VAlert v-if="isReconfirm" type="warning" variant="tonal" icon="tabler-alert-triangle" class="mb-4">
+    <div class="font-weight-medium">Needs re-confirmation</div>
+    This teleconsultation was accepted before you marked yourself unavailable
+    <template v-if="props.data.remarks">({{ props.data.remarks }})</template>.
+    Accept it at another time or reject it.
+  </VAlert>
+
+  <VCardText class="px-0 pt-0">
+    <div><strong>Facility:</strong> {{ props.data.facility?.facilityname }}</div>
+    <div><strong>Requested on:</strong> {{ formatDate(props.data.reqDate) }}</div>
   </VCardText>
 
   <VForm @submit.prevent="handleAccept">
     <VRow>
       <VCol cols="12">
-        <AppTextField v-model="patient" label="Patient" readonly />
+        <AppTextField :model-value="patient" label="Patient" readonly />
       </VCol>
       <VCol cols="12">
-        <AppTextField v-model="chiefComplaint" label="Chief Complaint" readonly />
+        <AppTextField :model-value="chiefComplaint" label="Chief Complaint" readonly />
       </VCol>
-      <VCol cols="12" md="4">
-        <AppDateTimePicker v-model="teleDate" label="Date of teleconsultation" placeholder="Select Date" />
+
+      <VCol v-if="requestedSlot" cols="12">
+        <VAlert :type="requestedOk === false ? 'error' : 'info'" variant="tonal" icon="tabler-calendar-time">
+          <div class="font-weight-medium">
+            {{ isReconfirm ? 'Scheduled time' : 'Requested schedule' }}
+          </div>
+          <span :class="{ 'text-decoration-line-through': requestedOk === false }">
+            {{ formatDateLong(requestedSlot.date) }}, {{ formatTime(requestedSlot.from) }}<template v-if="requestedSlot.to"> – {{ formatTime(requestedSlot.to) }}</template>
+          </span>
+          <div v-if="requestedOk === false" class="mt-1">
+            You are no longer available at this time. Pick another time or reject the request.
+          </div>
+        </VAlert>
       </VCol>
-      <VCol cols="12" md="4">
-        <VSelect class="mt-7" v-model="duration" :items="durations" label="Duration" />
+
+      <VCol cols="12">
+        <VRadioGroup v-model="mode" hide-details>
+          <VRadio v-if="requestedSlot" value="requested" :disabled="requestedOk === false"
+            :label="isReconfirm ? 'Keep the scheduled time' : 'Accept the requested time'" />
+          <VRadio value="slot" label="Pick another of my open times" />
+          <VRadio value="custom" label="Enter a custom date and time" />
+        </VRadioGroup>
       </VCol>
-      <VCol cols="12" md="4">
-        <AppDateTimePicker v-model="time" label="Time" type="time" placeholder="Select Time"
-          :config="{ enableTime: true, noCalendar: true, dateFormat: 'H:i' }" :rules="[requiredValidator]" />
+
+      <VCol v-if="mode === 'slot'" cols="12">
+        <SlotPicker v-model="pickedSlot" :doctor-id="props.data.doctor_id" :ignore-pending-id="props.data.id" />
       </VCol>
+
+      <template v-if="mode === 'custom'">
+        <VCol cols="12" md="4">
+          <AppDateTimePicker v-model="teleDate" label="Date of teleconsultation" placeholder="Select Date"
+            :config="{ minDate: 'today' }" />
+        </VCol>
+        <VCol cols="12" md="4">
+          <AppSelect v-model="duration" :items="durations" label="Duration" />
+        </VCol>
+        <VCol cols="12" md="4">
+          <AppDateTimePicker v-model="time" label="Time" placeholder="Select Time"
+            :config="{ enableTime: true, noCalendar: true, dateFormat: 'H:i' }" />
+        </VCol>
+      </template>
     </VRow>
 
     <VRow>
       <VCol cols="12" class="d-flex justify-end gap-4">
-        <VBtn color="error" @click="handleDecline">Decline</VBtn>
-        <VBtn type="submit" color="success" :disabled="isSubmitting || isAccepted">Accept</VBtn>
+        <VBtn color="error" variant="tonal" :disabled="isSubmitting || isDone" @click="declineDialog = true">Reject</VBtn>
+        <VBtn type="submit" color="success" :loading="isSubmitting" :disabled="!canAccept || isSubmitting || isDone">Accept</VBtn>
       </VCol>
     </VRow>
   </VForm>
+
+  <VDialog v-model="declineDialog" max-width="460">
+    <VCard title="Reject request?">
+      <VCardText>
+        <p class="mb-4">The requester is notified with your reason, and the time slot opens up again.</p>
+        <AppTextarea v-model="declineReason" label="Reason for rejecting *" rows="3" auto-grow maxlength="255" counter="255"
+          placeholder="e.g. Not within my specialty; please refer to Internal Medicine"
+          :rules="[(v: string) => !!v?.trim() || 'A reason is required']" />
+      </VCardText>
+      <VCardActions>
+        <VSpacer />
+        <VBtn variant="text" @click="declineDialog = false">Cancel</VBtn>
+        <VBtn color="error" :loading="isSubmitting" :disabled="!declineReason.trim()" @click="handleDecline">Reject</VBtn>
+      </VCardActions>
+    </VCard>
+  </VDialog>
   <ErrorSnackbar :message="errorMessage" :visible="isError" @update:visible="isError = $event" />
   <SuccessSnackbar :message="successMessage" :visible="isSuccess" @update:visible="isSuccess = $event" />
 </template>

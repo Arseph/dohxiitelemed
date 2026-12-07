@@ -21,7 +21,18 @@ const sections: Section[] = [
   { key: 'requests', icon: 'tabler-calendar-clock', color: 'error', label: 'Request Teleconsultation', short: 'Requests', heading: 'My requests', hint: 'Teleconsultations you have asked for, and their status.' },
 ]
 
-const { camera, microphone, secureContext, checkStatus, requestMedia, requestNotification } = useMediaPermissions()
+const { camera, microphone, secureContext, checkStatus, requestMedia } = useMediaPermissions()
+const { pushStatus, enablePush } = useNotifications()
+
+// Push notifications off on this browser: say why, and offer to turn them on
+const pushBanner = computed(() => {
+  if (pushStatus.value === 'needs-permission' || pushStatus.value === 'error')
+    return { text: 'Turn on notifications to get teleconsultation alerts on this device, even when Telemed is closed.', btn: 'Turn on' }
+  if (pushStatus.value === 'blocked')
+    return { text: 'Notifications are blocked for this site. Allow them in the browser\'s site settings (the icon left of the address), then reload.', btn: null }
+
+  return null
+})
 const { smAndDown, xs } = useDisplay()
 const route = useRoute()
 const router = useRouter()
@@ -86,6 +97,22 @@ const activeTab = computed<SectionKey>({
 })
 
 const activeSection = computed(() => sections.find(s => s.key === activeTab.value)!)
+
+// ?request=<id> (from a "New Teleconsultation Request" notification) opens that
+// request's Set Schedule dialog in the Pending tab; the parameter is then removed
+const openRequestId = computed(() => Number(route.query.request) || null)
+
+const clearOpenRequest = () => {
+  const { request: _request, ...query } = route.query
+
+  router.replace({ query })
+}
+
+// Already accepted or declined: nothing to open
+watch([openRequestId, hasLoaded, pending], () => {
+  if (openRequestId.value && hasLoaded.value && !pending.value.some((p: any) => Number(p.id) === openRequestId.value))
+    clearOpenRequest()
+})
 
 const contentEl = ref<HTMLElement | null>(null)
 const tabEls = ref<HTMLElement[]>([])
@@ -176,7 +203,6 @@ onMounted(async () => {
   window.addEventListener('teleconsult-notification', onRemoteActivity)
   document.addEventListener('visibilitychange', onWindowFocus)
   await checkStatus()
-  requestNotification()
   if (camera.value === 'prompt')
     requestMedia()
 })
@@ -209,6 +235,30 @@ onUnmounted(() => {
           @click="requestMedia"
         >
           {{ permBanner.btn }}
+        </VBtn>
+      </template>
+    </VAlert>
+
+    <VAlert
+      v-if="pushBanner"
+      type="info"
+      class="mb-4"
+      variant="tonal"
+      density="comfortable"
+      icon="tabler-bell"
+      closable
+    >
+      {{ pushBanner.text }}
+      <template
+        v-if="pushBanner.btn"
+        #append
+      >
+        <VBtn
+          size="small"
+          variant="tonal"
+          @click="enablePush"
+        >
+          {{ pushBanner.btn }}
         </VBtn>
       </template>
     </VAlert>
@@ -406,6 +456,8 @@ onUnmounted(() => {
                 <VWindowItem value="pending">
                   <Pending
                     :data="pending"
+                    :open-id="openRequestId"
+                    @opened="clearOpenRequest"
                     @refresh="fetchTele"
                   />
                 </VWindowItem>

@@ -18,3 +18,31 @@ export const DASHBOARD_TAB_VISIBLE = false
 
 export const showDashboardTab = (level?: string | null): boolean =>
   DASHBOARD_TAB_VISIBLE && canSeeDashboard(level)
+
+// ---- Physician scheduling ----
+
+// doctor_categories.category_name of referring RHU users. Every other doctor
+// category is a receiving physician who can publish teleconsultation hours.
+// Keep in sync with Teleconsult::RHU_CATEGORY in the backend.
+export const RHU_CATEGORY = 'RHU Referring'
+
+interface ScheduleUser {
+  level?: string | null
+  doccat?: { category_name?: string | null } | null
+}
+
+export const isPhysician = (user?: ScheduleUser | null): boolean =>
+  user?.level === 'doctor'
+  && !!user.doccat?.category_name
+  && user.doccat.category_name !== RHU_CATEGORY
+
+// users.level values that can open My Schedule and edit any physician's hours.
+// Keep in sync with MANAGER_LEVELS in the backend's Tele\ScheduleController.
+export const SCHEDULE_ADMIN_LEVELS = ['superadmin', 'admin']
+
+export const isScheduleAdmin = (level?: string | null): boolean =>
+  !!level && SCHEDULE_ADMIN_LEVELS.includes(level)
+
+// My Schedule is for doctors (receiving physicians, their own hours) and admins (anyone's)
+export const canManageSchedule = (user?: ScheduleUser | null): boolean =>
+  isPhysician(user) || isScheduleAdmin(user?.level)

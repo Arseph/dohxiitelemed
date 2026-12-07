@@ -104,9 +104,16 @@ const data = computed(() =>
   props.data.filter((item: any) => item.RequestTo === props.active_id)
 )
 const startConsult = async (item: any) => {
-    const response = await axiosIns.get(`/api/enter-consult`, {
-    params: { consult_id: item.id }
-    })
+    let response
+    try {
+        response = await axiosIns.get(`/api/enter-consult`, {
+        params: { consult_id: item.id }
+        })
+    } catch (error: any) {
+        // e.g. put on hold by an emergency since the list was loaded
+        alert(error?.response?.data?.message || 'This teleconsultation is not available.')
+        return
+    }
     if(response.data.is_finished) {
         alert('Teleconsultation finished!')
         return

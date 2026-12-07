@@ -16,6 +16,21 @@
         </VBadge>
       </template>
 
+      <template #item.schedule="{ item }">
+        <span v-if="item.sched_date" class="text-no-wrap">
+          {{ formatDateShort(String(item.sched_date).slice(0, 10)) }}, {{ formatTime(item.sched_from) }}
+        </span>
+        <span v-else class="text-medium-emphasis">Not set</span>
+        <VChip
+          v-if="item.meet_id"
+          size="x-small"
+          color="warning"
+          class="ms-2"
+        >
+          Re-confirm
+        </VChip>
+      </template>
+
       <template #item.actions="{ item }">
         <VBtn size="small" color="primary" @click="openSetSchedule(item)">
           Set Schedule
@@ -42,12 +57,15 @@ import { computed, ref } from "vue";
 
 const props = defineProps<{
   data: any[]
+  // Open this request's Set Schedule dialog (from a notification link)
+  openId?: number | null
 }>()
 
 // Setting a schedule turns a pending request into a real teleconsultation, so the
 // lists on the parent page are stale the moment this dialog closes.
 const emit = defineEmits<{
   (e: 'refresh'): void
+  (e: 'opened'): void
 }>()
 
 const search = ref("")
@@ -56,6 +74,7 @@ const selectedItem = ref([])
 const headers = [
   { title: "Chief Complaint", key: "title" },
   { title: "Facility", key: "facility" },
+  { title: "Requested Schedule", key: "schedule", sortable: false },
   { title: "", key: "actions", sortable: false },
 ]
 
@@ -70,6 +89,17 @@ const openSetSchedule = (item: any) => {
   selectedItem.value = item
   setModal.value = !setModal.value
 }
+
+watch([() => props.openId, () => props.data], () => {
+  if (!props.openId)
+    return
+  const item = props.data.find((i: any) => Number(i.id) === Number(props.openId))
+  if (!item)
+    return
+  selectedItem.value = item
+  setModal.value = true
+  emit('opened')
+}, { immediate: true })
 
 const onScheduled = () => {
   setModal.value = false

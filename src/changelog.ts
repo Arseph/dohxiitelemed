@@ -7,6 +7,19 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '1.8.0',
+    changes: [
+      'Doctors set their weekly teleconsultation hours and days off under My Schedule (doctors and admins only).',
+      'Requests are made by picking an open time from the doctor\'s schedule, up to 3 months ahead.',
+      'New Physicians page: see who is available and their weekly hours, and request a time directly.',
+      'Doctors can mark an emergency or leave for a whole day or a time range; affected consultations come back to Pending to re-confirm or reject.',
+      'Rejecting a request now needs a reason, which the requester sees under My Requests.',
+      'Notifications moved to Firebase: pop-ups even when Telemed is closed, the same notification list on every device, and a reminder 15 minutes before each consultation.',
+      'Clicking a new-request notification opens its Set Schedule dialog.',
+      'Easier-to-read scheduling screens in dark mode.',
+    ],
+  },
+  {
     version: '1.7.0',
     changes: [
       'Works on phones: Home, Calendar, Patients, the patient profile, its tabs and all consultation forms now fit small screens.',
