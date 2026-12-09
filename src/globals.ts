@@ -17,6 +17,6 @@ export const globals: Globals = {
 
   // LIVE — same origin as the frontend; Laravel answers /api/*, socket.io is
   // reverse-proxied at /socket.io/ on the same host.
-  api: serverUrl || 'https://telemed.doh12.com',
-  socket: serverUrl || 'https://telemed.doh12.com',
+  // api: serverUrl || 'https://telemed.doh12.com',
+  // socket: serverUrl || 'https://telemed.doh12.com',
 }
