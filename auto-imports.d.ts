@@ -89,6 +89,7 @@ declare global {
   const isAdminLevel: typeof import('./src/utils/roles')['isAdminLevel']
   const isDarkPreferred: typeof import('./src/@core/composable/useThemeConfig')['isDarkPreferred']
   const isDefined: typeof import('@vueuse/core')['isDefined']
+  const isDoctor: typeof import('./src/utils/roles')['isDoctor']
   const isEmpty: typeof import('./src/@core/utils/helpers')['isEmpty']
   const isEmptyArray: typeof import('./src/@core/utils/helpers')['isEmptyArray']
   const isNullOrUndefined: typeof import('./src/@core/utils/helpers')['isNullOrUndefined']
@@ -500,6 +501,7 @@ declare module 'vue' {
     readonly integerValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['integerValidator']>
     readonly isAdminLevel: UnwrapRef<typeof import('./src/utils/roles')['isAdminLevel']>
     readonly isDefined: UnwrapRef<typeof import('@vueuse/core')['isDefined']>
+    readonly isDoctor: UnwrapRef<typeof import('./src/utils/roles')['isDoctor']>
     readonly isEmpty: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmpty']>
     readonly isEmptyArray: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmptyArray']>
     readonly isNullOrUndefined: UnwrapRef<typeof import('./src/@core/utils/helpers')['isNullOrUndefined']>

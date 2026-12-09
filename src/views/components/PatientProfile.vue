@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useDisplay } from 'vuetify'
+import { useStore } from 'vuex'
 import EditPatientProfile from './EditPatientProfile.vue'
 import MedicalHistory from './MedicalHistory.vue'
 import Teleconsultations from './Teleconsultations.vue'
+import { isDoctor } from '@/utils/roles'
 
 type TabKey = 'profile' | 'teleconsultations' | 'medicalhistory'
 
@@ -23,11 +25,18 @@ watch(() => props.patient, val => {
   Object.assign(localPatient, val)
 }, { immediate: true })
 
-const tabs: { value: TabKey; title: string; short: string; icon: string }[] = [
-  { value: 'profile', title: 'Profile', short: 'Profile', icon: 'tabler-user' },
-  { value: 'teleconsultations', title: 'Teleconsultations', short: 'Consults', icon: 'tabler-video' },
-  { value: 'medicalhistory', title: 'Medical History', short: 'History', icon: 'tabler-heart-rate-monitor' },
-]
+const store = useStore()
+const canViewHistory = computed(() => isDoctor(store.getters['auth/user']?.level))
+
+const tabs = computed(() => [
+  { value: 'profile' as TabKey, title: 'Profile', short: 'Profile', icon: 'tabler-user' },
+  { value: 'teleconsultations' as TabKey, title: 'Teleconsultations', short: 'Consults', icon: 'tabler-video' },
+
+  // Medical history is doctors only (the API enforces the same).
+  ...(canViewHistory.value
+    ? [{ value: 'medicalhistory' as TabKey, title: 'Medical History', short: 'History', icon: 'tabler-heart-rate-monitor' }]
+    : []),
+])
 
 const activeTab = ref<TabKey>('profile')
 
@@ -170,7 +179,10 @@ function handlePatientUpdated(updatedPatient: any) {
           />
         </VWindowItem>
 
-        <VWindowItem value="medicalhistory">
+        <VWindowItem
+          v-if="canViewHistory"
+          value="medicalhistory"
+        >
           <MedicalHistory
             :patient="localPatient"
             @updated="handlePatientUpdated"
