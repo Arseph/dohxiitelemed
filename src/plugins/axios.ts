@@ -1,9 +1,12 @@
 import type { AxiosInstance } from 'axios'
 import axios from 'axios'
 import { globals } from '@/globals'
-import { getAuthToken } from '@/utils/authStorage'
+import { authStorage, getAuthToken } from '@/utils/authStorage'
 
 const API_URL = `${globals.api}`
+
+// Several requests fail at once when a token dies; redirect only once.
+let sessionExpired = false
 
 const axiosIns: AxiosInstance = axios.create({
   baseURL: `${API_URL}/`,
@@ -46,6 +49,20 @@ for (const instance of [axiosIns, axiosJson, axiosPdf, axiosExcel]) {
       config.headers.Authorization = `Bearer ${token}`
 
     return config
+  })
+
+  // A 401 on a request that carried a token means that token is dead (logged out
+  // elsewhere, expired, or the database was switched). Without this the page stays up
+  // with every call failing. Requests sent without a token, such as the login form
+  // itself, are left to their callers so "wrong password" still shows normally.
+  instance.interceptors.response.use(undefined, error => {
+    if (error?.response?.status === 401 && error.config?.headers?.Authorization && !sessionExpired) {
+      sessionExpired = true
+      authStorage.clear()
+      window.location.replace('/login')
+    }
+
+    return Promise.reject(error)
   })
 }
 
