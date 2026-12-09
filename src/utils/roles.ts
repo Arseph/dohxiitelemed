@@ -19,6 +19,12 @@ export const DASHBOARD_TAB_VISIBLE = false
 export const showDashboardTab = (level?: string | null): boolean =>
   DASHBOARD_TAB_VISIBLE && canSeeDashboard(level)
 
+// ---- Medical history ----
+
+// Patient medical history (history, problem list, snapshots) is doctors only.
+// Keep in sync with the backend's EnsureDoctor middleware.
+export const isDoctor = (level?: string | null): boolean => level === 'doctor'
+
 // ---- Physician scheduling ----
 
 // doctor_categories.category_name of referring RHU users. Every other doctor

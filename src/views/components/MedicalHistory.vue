@@ -1,17 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { VForm } from 'vuetify/components/VForm'
+import { useStore } from 'vuex'
 import { cStatus } from '@/components/snackbars/cStatus'
 import ConfirmDialog from '@/components/snackbars/confirmDialog.vue'
 import ErrorSnackbar from '@/components/snackbars/errors.vue'
 import SuccessSnackbar from '@/components/snackbars/success.vue'
 import { axiosIns } from '@/plugins/axios'
+import { isDoctor } from '@/utils/roles'
 
 const props = defineProps<{
   patient: any
 }>()
 
 const emit = defineEmits(['updated'])
+
+// Doctors only. PatientProfile already hides the tab and the API returns 403 for
+// anyone else; this stops the component loading or showing anything if it is
+// ever mounted elsewhere.
+const store = useStore()
+const canAccess = computed(() => isDoctor(store.getters['auth/user']?.level))
 
 const medform = ref<VForm>()
 const { isError, errorMessage, isSuccess, successMessage } = cStatus()
@@ -465,6 +473,9 @@ function cancelEdit() {
 }
 
 onMounted(() => {
+  if (!canAccess.value)
+    return
+
   fetchHistory()
   fetchProblems()
   fetchSnapshots()
@@ -475,7 +486,7 @@ onMounted(() => {
 // The profile keeps one component instance while switching patients, so reload when
 // the id changes rather than only on mount.
 watch(() => props.patient?.id, id => {
-  if (id) {
+  if (id && canAccess.value) {
     history.value.patient_id = id
     fetchHistory()
     fetchProblems()
@@ -485,7 +496,17 @@ watch(() => props.patient?.id, id => {
 </script>
 
 <template>
+  <VAlert
+    v-if="!canAccess"
+    type="warning"
+    variant="tonal"
+    icon="tabler-lock"
+  >
+    Medical history is available to doctors only.
+  </VAlert>
+
   <VForm
+    v-else
     ref="medform"
     style="align-self: stretch; width: 100%; padding-block-end: 9rem;"
   >
