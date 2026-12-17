@@ -1,6 +1,13 @@
 <script setup lang="ts">
+import dayjs from 'dayjs'
+import customParseFormat from 'dayjs/plugin/customParseFormat'
+import relativeTime from 'dayjs/plugin/relativeTime'
 import { useDisplay } from 'vuetify'
+import { useStore } from 'vuex'
 import { axiosIns } from '@/plugins/axios'
+
+dayjs.extend(customParseFormat)
+dayjs.extend(relativeTime)
 
 type SectionKey = 'start' | 'join' | 'pending' | 'requests'
 
@@ -15,10 +22,10 @@ interface Section {
 }
 
 const sections: Section[] = [
-  { key: 'start', icon: 'tabler-video-plus', color: 'primary', label: 'Start Teleconsultation', short: 'Start', heading: 'Today\'s teleconsultations', hint: 'Consultations requested of you. Start one when its time comes.' },
-  { key: 'join', icon: 'tabler-video', color: 'warning', label: 'Join Teleconsultation', short: 'Join', heading: 'Join a teleconsultation', hint: 'Consultations you requested that have been scheduled.' },
-  { key: 'pending', icon: 'tabler-corner-left-down-double', color: 'info', label: 'Pending Teleconsultation', short: 'Pending', heading: 'Pending requests', hint: 'Requests waiting for you to set a schedule.' },
-  { key: 'requests', icon: 'tabler-calendar-clock', color: 'error', label: 'Request Teleconsultation', short: 'Requests', heading: 'My requests', hint: 'Teleconsultations you have asked for, and their status.' },
+  { key: 'start', icon: 'tabler-video-plus', color: 'tele-start', label: 'Start Teleconsultation', short: 'Start', heading: 'Today\'s teleconsultations', hint: 'Consultations requested of you. Start one when its time comes.' },
+  { key: 'join', icon: 'tabler-video', color: 'tele-join', label: 'Join Teleconsultation', short: 'Join', heading: 'Join a teleconsultation', hint: 'Consultations you requested that have been scheduled.' },
+  { key: 'pending', icon: 'tabler-corner-left-down-double', color: 'tele-pending', label: 'Pending Teleconsultation', short: 'Pending', heading: 'Pending requests', hint: 'Requests waiting for you to set a schedule.' },
+  { key: 'requests', icon: 'tabler-calendar-clock', color: 'tele-requests', label: 'My Requests', short: 'Requests', heading: 'My requests', hint: 'Teleconsultations you have asked for, and their status.' },
 ]
 
 const { camera, microphone, secureContext, checkStatus, requestMedia } = useMediaPermissions()
@@ -33,6 +40,7 @@ const pushBanner = computed(() => {
 
   return null
 })
+
 const { smAndDown, xs } = useDisplay()
 const route = useRoute()
 const router = useRouter()
@@ -174,12 +182,68 @@ const onWindowFocus = () => {
 const time = ref('')
 const date = ref('')
 
-const updateDateTime = () => {
-  const now = new Date()
+const now = ref(dayjs())
 
-  time.value = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  date.value = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+// Ticks every second so the minute flips on time, but only touches state when the
+// minute changes, so the summary below recomputes once a minute
+const updateDateTime = () => {
+  const current = new Date()
+  if (now.value.isSame(current, 'minute') && time.value)
+    return
+
+  now.value = dayjs(current)
+  time.value = current.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  date.value = current.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 }
+
+/* ---------- Hero summary: greeting and the next consultation ---------- */
+const store = useStore()
+
+const greeting = computed(() => {
+  const hour = now.value.hour()
+  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const user = store.getters['auth/user']
+  const name = user?.fname?.trim()
+  if (!name)
+    return part
+
+  return `${part}, ${user?.level === 'doctor' ? 'Dr. ' : ''}${name}`
+})
+
+const MEETING_FORMATS = ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD H:mm:ss', 'YYYY-MM-DD H:mm']
+const meetingAt = (item: any, field: 'from_time' | 'to_time') => dayjs(`${item.date_meeting} ${item[field]}`, MEETING_FORMATS)
+
+// Consultations this user starts (requested of them) or joins (they requested), not over yet
+const upcoming = computed(() => start.value
+  .filter(item => item.RequestTo === active.value || item.Creator === active.value)
+  .filter(item => !Number(item.is_finished))
+  .map(item => {
+    const from = meetingAt(item, 'from_time')
+    const end = meetingAt(item, 'to_time')
+
+    // Past midnight (e.g. 11 PM–1 AM): the end time belongs to the next day
+    return { item, from, to: end.isValid() && end.isBefore(from) ? end.add(1, 'day') : end }
+  })
+  .filter(({ from, to }) => from.isValid() && (to.isValid() ? to : from).isAfter(now.value))
+  .sort((a, b) => a.from.valueOf() - b.from.valueOf()))
+
+const todayCount = computed(() => upcoming.value.filter(({ from }) => from.isSame(now.value, 'day')).length)
+
+const nextUp = computed(() => {
+  const first = upcoming.value[0]
+  if (!first)
+    return null
+
+  const ongoing = first.from.isBefore(now.value)
+
+  return {
+    title: first.item.title as string,
+    when: first.from.isSame(now.value, 'day') ? first.from.format('h:mm A') : first.from.format('MMM D, h:mm A'),
+    relative: ongoing ? 'happening now' : first.from.from(now.value),
+    ongoing,
+    tab: (first.item.RequestTo === active.value ? 'start' : 'join') as SectionKey,
+  }
+})
 
 const permBanner = computed(() => {
   if (!secureContext)
@@ -202,9 +266,10 @@ onMounted(async () => {
   interval = window.setInterval(updateDateTime, 1000)
   window.addEventListener('teleconsult-notification', onRemoteActivity)
   document.addEventListener('visibilitychange', onWindowFocus)
+
+  // Only check here. The browser's camera prompt waits for "Grant Access", so it
+  // never appears before the user knows why it is needed.
   await checkStatus()
-  if (camera.value === 'prompt')
-    requestMedia()
 })
 
 onUnmounted(() => {
@@ -270,6 +335,9 @@ onUnmounted(() => {
     >
       <VCardText class="home-hero__body">
         <div class="home-hero__clock">
+          <p class="home-hero__greeting">
+            {{ greeting }}
+          </p>
           <p class="home-hero__date">
             {{ date }}
           </p>
@@ -281,19 +349,53 @@ onUnmounted(() => {
           </p>
         </div>
 
-        <!--
-          Lists refresh on their own after any action and on push, but an explicit
-          control matters when someone is waiting on a colleague to schedule.
-        -->
-        <VBtn
-          variant="tonal"
-          color="white"
-          prepend-icon="tabler-refresh"
-          :loading="isRefreshing"
-          @click="fetchTele"
+        <!-- What's next: today's count and the nearest consultation, one tap from its list -->
+        <div
+          v-if="hasLoaded"
+          class="home-hero__summary"
         >
-          Refresh
-        </VBtn>
+          <span class="home-hero__stat">
+            <VIcon
+              icon="tabler-calendar-event"
+              size="18"
+            />
+            {{ todayCount === 0 ? 'No more consultations today' : `${todayCount} consultation${todayCount === 1 ? '' : 's'} left today` }}
+          </span>
+          <button
+            v-if="nextUp"
+            type="button"
+            class="home-hero__next"
+            @click="selectTab(nextUp.tab)"
+          >
+            <VIcon
+              :icon="nextUp.ongoing ? 'tabler-player-play' : 'tabler-clock'"
+              size="18"
+            />
+            <span class="home-hero__next-text">
+              Next: <strong>{{ nextUp.title }}</strong> · {{ nextUp.when }} ({{ nextUp.relative }})
+            </span>
+            <VIcon
+              icon="tabler-chevron-right"
+              size="18"
+            />
+          </button>
+        </div>
+
+        <div class="home-hero__actions">
+          <!--
+            Lists refresh on their own after any action and on push, but an explicit
+            control matters when someone is waiting on a colleague to schedule.
+          -->
+          <VBtn
+            variant="tonal"
+            color="white"
+            prepend-icon="tabler-refresh"
+            :loading="isRefreshing"
+            @click="fetchTele"
+          >
+            Refresh
+          </VBtn>
+        </div>
       </VCardText>
     </VCard>
 
@@ -515,6 +617,62 @@ onUnmounted(() => {
     opacity: 0.9;
   }
 
+  &__greeting {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  &__summary {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    order: 3;
+  }
+
+  &__stat,
+  &__next {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.95rem;
+    gap: 0.5rem;
+  }
+
+  &__next {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: inherit;
+    cursor: pointer;
+    max-inline-size: 100%;
+    padding-block: 0.375rem;
+    padding-inline: 0.875rem;
+    text-align: start;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+  }
+
+  &__next-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
   &__time {
     margin: 0;
     font-size: clamp(2rem, 6vw, 2.75rem);
@@ -557,6 +715,23 @@ onUnmounted(() => {
       display: flex;
       flex-direction: column;
       gap: 0.25rem;
+    }
+
+    &__greeting {
+      order: 3;
+      font-size: 1.1rem;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    &__summary {
+      flex: none;
+      align-items: center;
+      order: 0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    &__actions {
+      justify-content: center;
     }
   }
 }
@@ -640,8 +815,9 @@ onUnmounted(() => {
   &__count {
     flex: none;
     border-radius: 999px;
-    background: rgba(var(--tab-color), 0.14);
-    color: rgb(var(--tab-color));
+    // Tint carries the section colour; the number stays in text ink so it reads in both themes
+    background: rgba(var(--tab-color), 0.16);
+    color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
     font-size: 0.8rem;
     font-variant-numeric: tabular-nums;
     font-weight: 700;
@@ -701,7 +877,8 @@ onUnmounted(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-nav__tab {
+  .home-nav__tab,
+  .home-hero__next {
     transition: none;
   }
 }

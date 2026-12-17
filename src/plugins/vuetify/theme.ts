@@ -26,6 +26,18 @@ export const themes: Record<string, ThemeDefinition> = {
       'error': '#FF4C51',
       'on-error': '#fff',
       'error-darken-1': '#E64449',
+
+      // Teleconsultation sections (Home tiles, and the notifications that lead to them).
+      // Category colours, kept apart from the status colours (success/warning/error).
+      // Checked with the dataviz palette validator (colour-blind separation, contrast).
+      'tele-start': '#23845F',
+      'on-tele-start': '#fff',
+      'tele-join': '#2C6CC4',
+      'on-tele-join': '#fff',
+      'tele-pending': '#B03A8A',
+      'on-tele-pending': '#fff',
+      'tele-requests': '#8A6D1E',
+      'on-tele-requests': '#fff',
       'background': '#F8F7FA',
       'on-background': '#2F2B3D',
       'surface': '#fff',
@@ -101,6 +113,16 @@ export const themes: Record<string, ThemeDefinition> = {
       'error': '#FF4C51',
       'on-error': '#fff',
       'error-darken-1': '#E64449',
+
+      // Lighter for the dark surface; dark text on filled buttons keeps contrast above 4.5:1
+      'tele-start': '#38A97C',
+      'on-tele-start': '#1E2130',
+      'tele-join': '#5A8FE0',
+      'on-tele-join': '#1E2130',
+      'tele-pending': '#C65AB0',
+      'on-tele-pending': '#1E2130',
+      'tele-requests': '#B08D38',
+      'on-tele-requests': '#1E2130',
       'background': '#25293C',
       'on-background': '#E1DEF5',
       'surface': '#2F3349',

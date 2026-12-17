@@ -29,8 +29,8 @@ const httpServer = http.createServer(app)
 
 const io = socketIo(httpServer, {
   cors: {
-    origin: 'https://telemed.doh12.com', // LIVE frontend origin
-    // origin: '*', // local testing only
+    // origin: 'https://telemed.doh12.com', // LIVE frontend origin
+    origin: '*', // local testing only
     methods: ['GET', 'POST'],
   },
 })
@@ -128,10 +128,10 @@ io.on('connection', socket => {
 
 // LIVE: bound to loopback only — the web server reverse-proxies /socket.io/
 // (and its WebSocket upgrade) to this port. Do not expose 3000 publicly.
-httpServer.listen(PORT, '127.0.0.1', () => {
-  console.log(`Socket.IO server running on port ${PORT}`)
-})
-
-// httpServer.listen(PORT, '0.0.0.0', () => { // local testing - reachable from phone too
+// httpServer.listen(PORT, '127.0.0.1', () => {
 //   console.log(`Socket.IO server running on port ${PORT}`)
 // })
+
+httpServer.listen(PORT, '0.0.0.0', () => { // local testing - reachable from phone too
+  console.log(`Socket.IO server running on port ${PORT}`)
+})
