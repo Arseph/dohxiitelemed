@@ -59,20 +59,22 @@ const chime = () => {
     osc.type = 'sine'
     osc.frequency.value = freq
     gain.gain.setValueAtTime(0.0001, start)
-    gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35)
+    gain.gain.exponentialRampToValueAtTime(0.45, start + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.6)
     osc.connect(gain).connect(audio!.destination)
     osc.start(start)
-    osc.stop(start + 0.4)
+    osc.stop(start + 0.65)
   })
 }
 
-// Chime once for new urgent toasts. With push on, the system pop-up shows too and
-// makes its own sound, so the chime is only for browsers without push.
+// Chime once for new urgent toasts. While Telemed is on screen it always chimes:
+// with push on, the Windows pop-up's own sound is often muted or too quiet to notice.
+// In a background tab it chimes only without push, since the pop-up covers that case.
 watch(toasts, (now, before) => {
   const added = now.filter(t => !before?.some(b => b.id === t.id))
+  const onScreen = document.visibilityState === 'visible'
 
-  if (enabled.value && !pushActive.value && added.some(isUrgent))
+  if (enabled.value && (onScreen || !pushActive.value) && added.some(isUrgent))
     chime()
 })
 
