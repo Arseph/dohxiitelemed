@@ -30,14 +30,16 @@ export interface AppNotification {
   created_at: string
 }
 
-// Icon, colour and short label per notification type (bell and toasts)
+// Icon, colour and short label per notification type (bell and toasts).
+// Outcomes keep the status colours (accepted, declined, re-confirm, schedule change);
+// types that lead to a Home section use that section's colour (theme 'tele-*').
 const STYLES: Record<string, { icon: string; color: string; label: string }> = {
-  request: { icon: 'tabler-calendar-plus', color: 'info', label: 'New request' },
+  request: { icon: 'tabler-calendar-plus', color: 'tele-pending', label: 'New request' },
   accepted: { icon: 'tabler-calendar-check', color: 'success', label: 'Accepted' },
   declined: { icon: 'tabler-calendar-x', color: 'error', label: 'Declined' },
   reconfirm: { icon: 'tabler-alert-triangle', color: 'warning', label: 'Re-confirm' },
   unavailable: { icon: 'tabler-calendar-off', color: 'warning', label: 'Schedule change' },
-  started: { icon: 'tabler-video', color: 'success', label: 'Started' },
+  started: { icon: 'tabler-video', color: 'tele-join', label: 'Started' },
   finished: { icon: 'tabler-video-off', color: 'secondary', label: 'Finished' },
   reminder: { icon: 'tabler-bell-ringing', color: 'accent', label: 'Reminder' },
   summary: { icon: 'tabler-stack-2', color: 'secondary', label: 'More' },
@@ -46,7 +48,8 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
 export const notificationStyle = (type: string) => STYLES[type] ?? { icon: 'tabler-bell', color: 'primary', label: 'Notification' }
 
 // Types that need someone to act soon: their toast stays longer and plays a chime
-export const URGENT_TYPES = ['request', 'reconfirm', 'unavailable', 'reminder', 'started']
+// (accepted/declined included: the requesting facility has to act on the answer)
+export const URGENT_TYPES = ['request', 'accepted', 'declined', 'reconfirm', 'unavailable', 'reminder', 'started']
 
 const items = ref<AppNotification[]>([])
 const toasts = ref<AppNotification[]>([])
