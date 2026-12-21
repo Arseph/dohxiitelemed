@@ -35,7 +35,7 @@ January 2027, week 3 (Jan 18–22). Shown in the app from **Jan 22, 2027**; buil
 - The requester is notified (**"Teleconsultation request expired"** or **"Requested time has passed"**, with the chime).
 - The doctor is notified too (**"Request closed: no reply in 2 hours"**, amber, no chime), so a request doesn't silently disappear from Pending.
 - If the doctor opens one that has just closed, the dialog explains why and closes itself.
-- **Re-confirmations** (accepted consultations put back by the doctor's day off) never close themselves; only the doctor can re-confirm or reject them.
+- **Re-confirmations** (accepted consultations put back by the doctor's day off) don't follow the 2-hour rule. They close after **24 hours** without a new time, and the requester can withdraw them (see [1.8.2, section 6](UPDATES-1.8.2.md#6-teleconsultations-that-cant-start)).
 
 ### Request again
 - Declined rows under **My Requests** have a **Request again** button. It opens the request form with the same doctor, patient and chief complaint, so the user only picks a new time.

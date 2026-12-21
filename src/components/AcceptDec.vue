@@ -19,6 +19,18 @@ const requestedSlot = computed(() => props.data.sched_date && props.data.sched_f
 // An accepted teleconsult put back here by the physician's emergency/unavailability
 const isReconfirm = computed(() => !!props.data.meet_id)
 
+// Unanswered re-confirmations close RECONFIRM_HOURS after being put on hold
+// (RequestOutcomeService::RECONFIRM_HOURS on the backend)
+const RECONFIRM_HOURS = 24
+
+const reconfirmClosesAt = computed(() => {
+  if (!isReconfirm.value || !props.data.updated_at)
+    return ''
+  const at = new Date(new Date(props.data.updated_at).getTime() + RECONFIRM_HOURS * 3_600_000)
+
+  return Number.isNaN(at.getTime()) ? '' : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at)
+})
+
 // Is the requested time still possible (not inside a day off / emergency, not taken)?
 const requestedOk = ref<boolean | null>(null)
 
@@ -172,6 +184,9 @@ const formatDate = (date: Date | string | null) => {
     This teleconsultation was accepted before you marked yourself unavailable
     <template v-if="props.data.remarks">({{ props.data.remarks }})</template>.
     Accept it at another time or reject it.
+    <template v-if="reconfirmClosesAt">
+      If no new time is chosen by <strong>{{ reconfirmClosesAt }}</strong>, it closes and the requester is asked to request another time.
+    </template>
   </VAlert>
 
   <VCardText class="px-0 pt-0">

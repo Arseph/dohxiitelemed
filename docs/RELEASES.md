@@ -48,7 +48,7 @@ Things to know:
 - The date is checked against the **user's computer clock**. Nothing needs deploying on release day.
 - Hidden means **not shown in the app**. The entries are still in the JavaScript sent to the browser, so don't put anything confidential in a future entry.
 - Only the release notes are hidden. **The features themselves are live as soon as the code is deployed.** For example, the Feedback tab (1.10.0) appears for users as soon as this code reaches live, even though its notes appear on Jan 15. To keep a feature off until its sprint, hold back the deploy, or ask for a date switch on that feature.
-- `package.json` is at 1.12.2: the newest planned version (1.12.0) plus patch bumps for later work folded into an already-released entry (1.8.2). It is ahead of what users see; the footer and dialog go by `src/changelog.ts`.
+- `package.json` is at 1.12.3: the newest planned version (1.12.0) plus patch bumps for later work folded into an already-released entry (1.8.2). It is ahead of what users see; the footer and dialog go by `src/changelog.ts`.
 - Work for a sprint that has already been released can be added to that sprint's entry, as the "can't start" changes were added to 1.8.2. Users who already ticked "Don't show again" for that version are not shown it again.
 
 ## 4. Adding a release

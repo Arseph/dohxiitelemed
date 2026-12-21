@@ -106,6 +106,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 **Requesters**
 - On Join, a teleconsultation that hasn't started has a **Cancel** button (*Patient is no longer available*, *Patient was referred elsewhere*, *Connection or power problem*, Other). The doctor is notified with the reason.
 - A teleconsultation the doctor moved shows **Needs re-confirmation** under My Requests, with a **Withdraw** button, so the requester never waits on it forever.
+- If the doctor doesn't choose a new time within **24 hours** of moving it (by "Can't start" or a day off), it **closes**: the request shows Cancelled with *"The physician did not choose a new time within 24 hours. Please request another time."* and Request again. The requester gets **"Re-confirmation expired"**, and the doctor gets **"Re-confirmation closed: no reply in 24 hours"** (amber, no chime). The accept dialog shows the doctor when it will close.
 
 **Other effects**
 - A cancelled or missed teleconsultation **frees its time** for new requests.
@@ -149,6 +150,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
   - On-hold consults can only be withdrawn by the requester.
   - `reschedule` is for the doctor only (403 otherwise).
 - `closeAbandoned()`: started, not ended, started 4+ hours ago (the same point where a call stops counting as busy) and within the last 48 hours, and at least 1 hour past its scheduled end. Sets `is_finished` and `auto_closed_at`. Notifies both sides only if it started within the last 24 hours. `stopConsult` clears `auto_closed_at`.
+- `RequestOutcomeService::expireReconfirmations()` (run inside `expireStale()`, so on the scheduler, Home loads and before an accept): Pending rows with `meet_id` whose `updated_at` (when they were put on hold) is 24+ hours old (`RECONFIRM_HOURS`). It declines the request and cancels the on-hold consult, with notifications only if it expired within the last 24 hours. A doctor accepting one that just closed gets a 409 explaining why.
 - `putOnHold()`: the day-off code moved here, so day offs and "Move it to another time" share it. Re-confirming at a new time resets the reminder and nudge markers.
 - Every change is a conditional update on a not-started row, so a Start, a cancel, the scheduler and Home loads can't both win, and no notice is sent twice. The live test saw a Home load and the scheduler send the two nudges a second apart, with no duplicates.
 
@@ -181,8 +183,8 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 
 | Repo | Files |
 |---|---|
-| Frontend | `src/components/home/CancelConsultDialog.vue` (new), `src/composables/useConsultState.ts` (new), `src/components/home/Start.vue`, `src/components/home/Join.vue`, `src/components/home/RequestPal.vue`, `src/components/VideoConference.vue`, `src/views/pages/homes/List.vue`, `src/composables/useNotifications.ts`, `src/changelog.ts` |
-| Backend | `app/Services/TeleconsultOutcomeService.php` (new), `app/Console/Commands/FollowUpTeleconsults.php` (new), the three migrations above (new), `app/Models/Teleconsult.php`, `app/Http/Controllers/Tele/TeleController.php`, `app/Http/Controllers/Tele/ScheduleController.php`, `app/Http/Controllers/Tele/DashboardController.php`, `routes/api.php`, `routes/console.php` |
+| Frontend | `src/components/home/CancelConsultDialog.vue` (new), `src/components/AcceptDec.vue`, `src/composables/useConsultState.ts` (new), `src/components/home/Start.vue`, `src/components/home/Join.vue`, `src/components/home/RequestPal.vue`, `src/components/VideoConference.vue`, `src/views/pages/homes/List.vue`, `src/composables/useNotifications.ts`, `src/changelog.ts` |
+| Backend | `app/Services/TeleconsultOutcomeService.php` (new), `app/Console/Commands/FollowUpTeleconsults.php` (new), the three migrations above (new), `app/Services/RequestOutcomeService.php`, `app/Console/Commands/ExpireTeleconsultRequests.php`, `app/Models/Teleconsult.php`, `app/Http/Controllers/Tele/TeleController.php`, `app/Http/Controllers/Tele/ScheduleController.php`, `app/Http/Controllers/Tele/DashboardController.php`, `routes/api.php`, `routes/console.php` |
 
 ### Deploying
 
@@ -210,8 +212,9 @@ Use one requester (`testrhu`) and one doctor (`testdoctor`).
 5. **In another call:** start one consult and leave it running past the next one's time. The next one shows "in another consultation", and the doctor gets no chime. End the call: the doctor is nudged, and "cancels at" is 2 hours from then.
 6. **Missed:** on a test database, set a consult's `from_time` back more than 2 hours and run `php artisan teleconsult:follow-up`.
 7. **Never ended:** start a consult and close the tab without End. On a test database, set its `start_time` back more than 4 hours and run `php artisan teleconsult:follow-up`. It shows Closed automatically and both sides are told.
+8. **Re-confirmation expiry:** move a consult with "Can't start → Move it to another time". On a test database, set its request's `updated_at` back 25 hours and run `php artisan teleconsult:expire-requests`. Both sides are told, and My Requests shows Cancelled.
 
 Run on 2026-12-21:
-- **74 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, and the auto-close of calls never ended (the auto-close was added after the live run).
+- **82 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, the auto-close of calls never ended, and re-confirmation expiry (both added after the live run).
 - **A live 8-step run** with test accounts and real notifications, all as expected. Its rows were deleted afterwards.
 - An independent code review. Its six findings were fixed before the live run.
