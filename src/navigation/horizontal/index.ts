@@ -38,3 +38,12 @@ export const scheduleNavItems = [
     icon: { icon: 'tabler-calendar-time' },
   },
 ]
+
+// Added at the end for feedback reviewers (superadmin, admin); the layout adds the
+// count of new entries as a badge. Everyone else reaches /feedback from the profile
+// menu and sends feedback with the floating tab.
+export const feedbackNavItem = {
+  title: 'Feedback',
+  to: { name: 'feedback.index' },
+  icon: { icon: 'tabler-message-dots' },
+}

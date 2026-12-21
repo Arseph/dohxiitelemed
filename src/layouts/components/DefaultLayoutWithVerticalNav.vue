@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { useStore } from 'vuex'
 import QrCodeScanner from './QrCodeScanner.vue'
-import baseNavItems, { dashboardNavItems, scheduleNavItems } from '@/navigation/vertical'
-import { canManageSchedule, showDashboardTab } from '@/utils/roles'
+import baseNavItems, { dashboardNavItems, feedbackNavItem, scheduleNavItems } from '@/navigation/vertical'
+import { useFeedbackCount } from '@/composables/useFeedbackCount'
+import { canManageSchedule, isFeedbackReviewer, showDashboardTab } from '@/utils/roles'
 import { themeConfig } from '@themeConfig'
 
 // Components
@@ -19,6 +20,15 @@ import { VerticalNavLayout } from '@layouts'
 // My Schedule for physicians and admins
 const store = useStore()
 
+// Feedback for reviewers, with the number still New as a badge
+const isReviewer = computed(() => isFeedbackReviewer(store.getters['auth/user']?.level))
+const { newCount } = useFeedbackCount(isReviewer)
+
+const feedbackItem = computed(() => ({
+  ...feedbackNavItem,
+  ...(newCount.value > 0 ? { badgeContent: String(newCount.value > 99 ? '99+' : newCount.value), badgeClass: 'bg-info' } : {}),
+}))
+
 const navItems = computed(() => {
   const user = store.getters['auth/user']
 
@@ -26,6 +36,7 @@ const navItems = computed(() => {
     ...(showDashboardTab(user?.level) ? dashboardNavItems : []),
     ...baseNavItems,
     ...(canManageSchedule(user) ? scheduleNavItems : []),
+    ...(isReviewer.value ? [feedbackItem.value] : []),
   ]
 })
 

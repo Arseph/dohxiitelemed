@@ -25,6 +25,15 @@ export const showDashboardTab = (level?: string | null): boolean =>
 // Keep in sync with the backend's EnsureDoctor middleware.
 export const isDoctor = (level?: string | null): boolean => level === 'doctor'
 
+// ---- Feedback ----
+
+// users.level values that see everyone's feedback and can respond to it.
+// Keep in sync with REVIEWER_LEVELS in the backend's Feedback\FeedbackController.
+export const FEEDBACK_REVIEWER_LEVELS = ['superadmin', 'admin']
+
+export const isFeedbackReviewer = (level?: string | null): boolean =>
+  !!level && FEEDBACK_REVIEWER_LEVELS.includes(level)
+
 // ---- Physician scheduling ----
 
 // doctor_categories.category_name of referring RHU users. Every other doctor

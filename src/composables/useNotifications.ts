@@ -42,6 +42,7 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
   started: { icon: 'tabler-video', color: 'tele-join', label: 'Started' },
   finished: { icon: 'tabler-video-off', color: 'secondary', label: 'Finished' },
   reminder: { icon: 'tabler-bell-ringing', color: 'accent', label: 'Reminder' },
+  feedback: { icon: 'tabler-message-dots', color: 'primary', label: 'Feedback' },
   summary: { icon: 'tabler-stack-2', color: 'secondary', label: 'More' },
 }
 

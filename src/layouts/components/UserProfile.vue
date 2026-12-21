@@ -78,6 +78,11 @@ const logout = async () => {
             <VIcon class="me-2" icon="tabler-user" size="22" />
             <VListItemTitle>Profile</VListItemTitle>
           </VListItem>
+          <!-- Feedback history (and review, for admins); sending is the floating tab -->
+          <VListItem link to="/feedback">
+            <VIcon class="me-2" icon="tabler-message-dots" size="22" />
+            <VListItemTitle>Feedback</VListItemTitle>
+          </VListItem>
           <VDivider class="my-2" />
 
           <VListItem>

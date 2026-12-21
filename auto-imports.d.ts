@@ -12,6 +12,8 @@ declare global {
   const DASHBOARD_FOR_EVERYONE: typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']
   const DASHBOARD_TAB_VISIBLE: typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']
   const EffectScope: typeof import('vue')['EffectScope']
+  const FEEDBACK_CHANGE_EVENTS: typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']
+  const FEEDBACK_REVIEWER_LEVELS: typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']
   const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
   const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
   const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
@@ -92,6 +94,7 @@ declare global {
   const isDoctor: typeof import('./src/utils/roles')['isDoctor']
   const isEmpty: typeof import('./src/@core/utils/helpers')['isEmpty']
   const isEmptyArray: typeof import('./src/@core/utils/helpers')['isEmptyArray']
+  const isFeedbackReviewer: typeof import('./src/utils/roles')['isFeedbackReviewer']
   const isNullOrUndefined: typeof import('./src/@core/utils/helpers')['isNullOrUndefined']
   const isObject: typeof import('./src/@core/utils/helpers')['isObject']
   const isPhysician: typeof import('./src/utils/roles')['isPhysician']
@@ -156,6 +159,7 @@ declare global {
   const refDefault: typeof import('@vueuse/core')['refDefault']
   const refThrottled: typeof import('@vueuse/core')['refThrottled']
   const refWithControl: typeof import('@vueuse/core')['refWithControl']
+  const refreshFeedbackCount: typeof import('./src/composables/useFeedbackCount')['refreshFeedbackCount']
   const regexValidator: typeof import('./src/@core/utils/validators')['regexValidator']
   const registerPlugins: typeof import('./src/@core/utils/plugins')['registerPlugins']
   const registerPlugins_: typeof import('./src/@core/utils/plugins')['registerPlugins_']
@@ -263,6 +267,7 @@ declare global {
   const useEventSource: typeof import('@vueuse/core')['useEventSource']
   const useEyeDropper: typeof import('@vueuse/core')['useEyeDropper']
   const useFavicon: typeof import('@vueuse/core')['useFavicon']
+  const useFeedbackCount: typeof import('./src/composables/useFeedbackCount')['useFeedbackCount']
   const useFetch: typeof import('@vueuse/core')['useFetch']
   const useFileDialog: typeof import('@vueuse/core')['useFileDialog']
   const useFileSystemAccess: typeof import('@vueuse/core')['useFileSystemAccess']
@@ -425,6 +430,8 @@ declare module 'vue' {
     readonly DASHBOARD_FOR_EVERYONE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']>
     readonly DASHBOARD_TAB_VISIBLE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly FEEDBACK_CHANGE_EVENTS: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']>
+    readonly FEEDBACK_REVIEWER_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']>
     readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
     readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
     readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
@@ -504,6 +511,7 @@ declare module 'vue' {
     readonly isDoctor: UnwrapRef<typeof import('./src/utils/roles')['isDoctor']>
     readonly isEmpty: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmpty']>
     readonly isEmptyArray: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmptyArray']>
+    readonly isFeedbackReviewer: UnwrapRef<typeof import('./src/utils/roles')['isFeedbackReviewer']>
     readonly isNullOrUndefined: UnwrapRef<typeof import('./src/@core/utils/helpers')['isNullOrUndefined']>
     readonly isObject: UnwrapRef<typeof import('./src/@core/utils/helpers')['isObject']>
     readonly isPhysician: UnwrapRef<typeof import('./src/utils/roles')['isPhysician']>
@@ -567,6 +575,7 @@ declare module 'vue' {
     readonly refDefault: UnwrapRef<typeof import('@vueuse/core')['refDefault']>
     readonly refThrottled: UnwrapRef<typeof import('@vueuse/core')['refThrottled']>
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
+    readonly refreshFeedbackCount: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['refreshFeedbackCount']>
     readonly regexValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['regexValidator']>
     readonly registerPlugins: UnwrapRef<typeof import('./src/@core/utils/plugins')['registerPlugins']>
     readonly removeDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['removeDayOff']>
@@ -671,6 +680,7 @@ declare module 'vue' {
     readonly useEventSource: UnwrapRef<typeof import('@vueuse/core')['useEventSource']>
     readonly useEyeDropper: UnwrapRef<typeof import('@vueuse/core')['useEyeDropper']>
     readonly useFavicon: UnwrapRef<typeof import('@vueuse/core')['useFavicon']>
+    readonly useFeedbackCount: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['useFeedbackCount']>
     readonly useFetch: UnwrapRef<typeof import('@vueuse/core')['useFetch']>
     readonly useFileDialog: UnwrapRef<typeof import('@vueuse/core')['useFileDialog']>
     readonly useFileSystemAccess: UnwrapRef<typeof import('@vueuse/core')['useFileSystemAccess']>
