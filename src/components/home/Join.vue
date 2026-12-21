@@ -118,7 +118,7 @@ const joinConsult = async (item: any) => {
               icon="tabler-circle-check"
               size="16"
             />
-            Finished
+            {{ item.auto_closed_at ? 'Closed automatically' : 'Finished' }}
           </VChip>
           <VChip
             v-else-if="stateOf(item) === 'started'"

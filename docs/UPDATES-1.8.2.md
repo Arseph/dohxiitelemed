@@ -112,6 +112,13 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 - It stays on today's Start and Join lists, greyed out, with the reason.
 - A teleconsultation that has started can't be cancelled; it is ended from the call as before. Start shows **Rejoin** while one is in progress.
 - Clicking Start or Join (or Start inside the call page) on one that was cancelled in the meantime shows why, for example *"This teleconsultation was cancelled: Medical emergency."*, and refreshes the list.
+**Started but never ended**
+- A call that was started but never ended (the browser was closed without End) is **closed automatically 4 hours after it started**. If it was scheduled to run longer, that waits until 1 hour after its scheduled end.
+- Both sides get **"Teleconsultation closed automatically"** (no chime). Its forms become read-only, as after End. Start and Join show **Closed automatically**.
+- Pressing End later still works and replaces the automatic close.
+- Only calls started in the last 48 hours are closed. The 41 older stuck calls on the dev database are left as they are.
+
+**Also**
 - Only the teleconsultation's **own doctor** can start it. Before, any user except its requester could start it by id, and one a doctor booked for themselves could never start.
 
 ### How it works
@@ -125,8 +132,9 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 | `cancelled_at` | Cancelled before it started. |
 | `cancelled_by` | Who cancelled; **null** means missed (cancelled by the system). |
 | `cancel_reason` | Shown on Start and Join, and in the 409 message. |
+| `auto_closed_at` | A started call that was never ended was closed by the system. `finish_time` stays empty because the real end is unknown, so it never pushes back another consult's cutoff. |
 
-- Migrations: `2026_12_21_120000_add_cancellation_to_teleconsults`, `2026_12_21_130000_add_busy_notified_at_to_teleconsults`.
+- Migrations: `2026_12_21_120000_add_cancellation_to_teleconsults`, `2026_12_21_130000_add_busy_notified_at_to_teleconsults`, `2026_12_21_140000_add_auto_closed_at_to_teleconsults`.
 - A new global scope `notCancelled` on `Teleconsult`, next to `notOnHold`, hides cancelled consults from every Eloquent query: slot checks, reminders, calendars, start/join and forms. Only Home's today list uses `withoutGlobalScope('notCancelled')` to show them. The admin dashboard's raw counts exclude them explicitly.
 
 **`TeleconsultOutcomeService` (new)**
@@ -140,6 +148,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
   - Refused with 409 if the consult has started, finished or been cancelled.
   - On-hold consults can only be withdrawn by the requester.
   - `reschedule` is for the doctor only (403 otherwise).
+- `closeAbandoned()`: started, not ended, started 4+ hours ago (the same point where a call stops counting as busy) and within the last 48 hours, and at least 1 hour past its scheduled end. Sets `is_finished` and `auto_closed_at`. Notifies both sides only if it started within the last 24 hours. `stopConsult` clears `auto_closed_at`.
 - `putOnHold()`: the day-off code moved here, so day offs and "Move it to another time" share it. Re-confirming at a new time resets the reminder and nudge markers.
 - Every change is a conditional update on a not-started row, so a Start, a cancel, the scheduler and Home loads can't both win, and no notice is sent twice. The live test saw a Home load and the scheduler send the two nudges a second apart, with no duplicates.
 
@@ -173,19 +182,20 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 | Repo | Files |
 |---|---|
 | Frontend | `src/components/home/CancelConsultDialog.vue` (new), `src/composables/useConsultState.ts` (new), `src/components/home/Start.vue`, `src/components/home/Join.vue`, `src/components/home/RequestPal.vue`, `src/components/VideoConference.vue`, `src/views/pages/homes/List.vue`, `src/composables/useNotifications.ts`, `src/changelog.ts` |
-| Backend | `app/Services/TeleconsultOutcomeService.php` (new), `app/Console/Commands/FollowUpTeleconsults.php` (new), the two migrations above (new), `app/Models/Teleconsult.php`, `app/Http/Controllers/Tele/TeleController.php`, `app/Http/Controllers/Tele/ScheduleController.php`, `app/Http/Controllers/Tele/DashboardController.php`, `routes/api.php`, `routes/console.php` |
+| Backend | `app/Services/TeleconsultOutcomeService.php` (new), `app/Console/Commands/FollowUpTeleconsults.php` (new), the three migrations above (new), `app/Models/Teleconsult.php`, `app/Http/Controllers/Tele/TeleController.php`, `app/Http/Controllers/Tele/ScheduleController.php`, `app/Http/Controllers/Tele/DashboardController.php`, `routes/api.php`, `routes/console.php` |
 
 ### Deploying
 
-1. Run **only these two migrations** (the server may have unrelated pending ones):
+1. Run **only these three migrations** (the server may have unrelated pending ones):
    ```
    php artisan migrate --path=database/migrations/2026_12_21_120000_add_cancellation_to_teleconsults.php
    php artisan migrate --path=database/migrations/2026_12_21_130000_add_busy_notified_at_to_teleconsults.php
+   php artisan migrate --path=database/migrations/2026_12_21_140000_add_auto_closed_at_to_teleconsults.php
    ```
 2. `php artisan config:cache`, and check that `php artisan schedule:list` shows `teleconsult:follow-up` (cron `* * * * * php artisan schedule:run`, already needed for reminders).
 3. Frontend: `pnpm run build`.
 
-> Both migrations have already been run on the shared dev database (`telemed_db_dev`). They only add nullable columns.
+> All three migrations have already been run on the shared dev database (`telemed_db_dev`). They only add nullable columns.
 
 > The first run cancels only consults missed in the last 48 hours; older history is untouched.
 
@@ -199,8 +209,9 @@ Use one requester (`testrhu`) and one doctor (`testdoctor`).
 4. **Late:** don't start a consult. 15 minutes after its time, both sides are notified.
 5. **In another call:** start one consult and leave it running past the next one's time. The next one shows "in another consultation", and the doctor gets no chime. End the call: the doctor is nudged, and "cancels at" is 2 hours from then.
 6. **Missed:** on a test database, set a consult's `from_time` back more than 2 hours and run `php artisan teleconsult:follow-up`.
+7. **Never ended:** start a consult and close the tab without End. On a test database, set its `start_time` back more than 4 hours and run `php artisan teleconsult:follow-up`. It shows Closed automatically and both sides are told.
 
 Run on 2026-12-21:
-- **63 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, and day offs.
+- **74 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, and the auto-close of calls never ended (the auto-close was added after the live run).
 - **A live 8-step run** with test accounts and real notifications, all as expected. Its rows were deleted afterwards.
 - An independent code review. Its six findings were fixed before the live run.

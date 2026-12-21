@@ -90,6 +90,7 @@ export const changelog: ChangelogEntry[] = [
       n('15 minutes after its time, a teleconsultation that hasn\'t started reminds the doctor, and the requester is told the doctor was reminded.'),
       n('A teleconsultation not started within 2 hours of its time is cancelled. The requester is asked to request another time, and Request again works for it.'),
       n('If the doctor is still in another teleconsultation, the next one waits: it isn\'t cancelled, the doctor isn\'t interrupted by a chime, and the requester is told why. The 2 hours count from when that call ends.'),
+      n('A teleconsultation started but never ended (for example, the browser was closed without End) is closed automatically 4 hours after it started, and both sides are told.'),
       i('Start and Join show when a teleconsultation is late, waiting, in progress, cancelled or missed, with the reason.'),
       i('A cancelled teleconsultation frees its time for new requests.'),
       i('Medical history is visible to doctors only.'),
