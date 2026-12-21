@@ -23,7 +23,15 @@ const props = defineProps<{
   docCat?: DocCat[]
   patient?: Patient[]
   // Opened from the Physicians page: start with this physician selected
-  preset?: { facilityId: number; categoryId: number; doctorId: number; slot?: { date: string; from: string } | null } | null
+  // From "Request again" under My Requests: the same patient and complaint as well
+  preset?: {
+    facilityId: number
+    categoryId: number
+    doctorId: number
+    slot?: { date: string; from: string } | null
+    patientId?: number | null
+    title?: string | null
+  } | null
 }>()
 const { isError, errorMessage, isSuccess, successMessage } = cStatus()
 
@@ -38,8 +46,8 @@ const selectedFacility = ref<number | null>(props.preset?.facilityId ?? null)
 const selectedCategory = ref<number | null>(props.preset?.categoryId ?? null)
 const selectedDoctor = ref<number | null>(null)
 const selectedSlot = ref<{ date: string; from: string; to: string } | null>(null)
-const selectedPatient = ref<number | null>(null)
-const chiefComplaint = ref<string>('')
+const selectedPatient = ref<number | null>(props.preset?.patientId ?? null)
+const chiefComplaint = ref<string>(props.preset?.title ?? '')
 
 // Selected once the doctors for the preset facility/category have loaded
 let presetDoctorId = props.preset?.doctorId ?? null
@@ -135,7 +143,7 @@ const handleSubmit = async () => {
   } catch (error: any) {
     errorMessage.value = apiErrorMessage(error)
     isError.value = true;
-    // Someone else may have taken the slot in the meantime
+    // The slot may have been booked in the meantime
     if (error?.response?.status === 422) {
       selectedSlot.value = null
       slotPicker.value?.reload()

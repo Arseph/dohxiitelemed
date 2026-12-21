@@ -149,6 +149,25 @@ const onTabKeydown = (event: KeyboardEvent, index: number) => {
 
 const isRequestDialogOpen = ref(false)
 
+// "Request again" prefills the form; a new key per opening remounts it fresh
+const requestPreset = ref<{ facilityId: number; categoryId: number; doctorId: number; patientId: number | null; title: string | null } | null>(null)
+const requestFormKey = ref(0)
+
+const openRequestDialog = (preset: typeof requestPreset.value = null) => {
+  requestPreset.value = preset
+  requestFormKey.value++
+  isRequestDialogOpen.value = true
+}
+
+// Declined, expired or lost to another request: same physician, patient and complaint
+const requestAgain = (item: any) => openRequestDialog({
+  facilityId: Number(item.facility_id),
+  categoryId: Number(item.tele_cate_id),
+  doctorId: Number(item.doctor_id),
+  patientId: item.patient_id ? Number(item.patient_id) : null,
+  title: item.title ?? null,
+})
+
 // A request was submitted from the dialog — the lists behind it are now out of date.
 const onRequestCreated = () => {
   isRequestDialogOpen.value = false
@@ -521,7 +540,7 @@ onUnmounted(() => {
                   variant="tonal"
                   prepend-icon="tabler-plus"
                   :size="xs ? 'small' : 'default'"
-                  @click="isRequestDialogOpen = true"
+                  @click="openRequestDialog(null)"
                 >
                   New<span class="d-none d-sm-inline">&nbsp;request</span>
                 </VBtn>
@@ -583,7 +602,10 @@ onUnmounted(() => {
                   />
                 </VWindowItem>
                 <VWindowItem value="requests">
-                  <RequestPal :data="req" />
+                  <RequestPal
+                    :data="req"
+                    @again="requestAgain"
+                  />
                 </VWindowItem>
               </VWindow>
             </VCardText>
@@ -604,6 +626,8 @@ onUnmounted(() => {
         </VCardTitle>
         <VCardText>
           <Request
+            :key="requestFormKey"
+            :preset="requestPreset"
             :facilities="facilities"
             :doc-cat="docCat"
             :patient="patient"

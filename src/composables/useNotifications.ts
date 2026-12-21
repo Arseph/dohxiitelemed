@@ -39,6 +39,9 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
   declined: { icon: 'tabler-calendar-x', color: 'error', label: 'Declined' },
   reconfirm: { icon: 'tabler-alert-triangle', color: 'warning', label: 'Re-confirm' },
   unavailable: { icon: 'tabler-calendar-off', color: 'warning', label: 'Schedule change' },
+
+  // To the physician: a request closed itself after going unanswered (nothing to do, so no chime)
+  expired: { icon: 'tabler-clock-x', color: 'warning', label: 'Expired' },
   started: { icon: 'tabler-video', color: 'tele-join', label: 'Started' },
   finished: { icon: 'tabler-video-off', color: 'secondary', label: 'Finished' },
   reminder: { icon: 'tabler-bell-ringing', color: 'accent', label: 'Reminder' },

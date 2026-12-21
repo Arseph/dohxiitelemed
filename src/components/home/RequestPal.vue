@@ -59,6 +59,21 @@
         </div>
         </div>
       </template>
+
+      <template #item.actions="{ item }">
+        <!-- Declined, expired or lost to another request: same physician, patient and complaint, new time -->
+        <VBtn
+          v-if="item.status === 'Declined' && item.doctor_id"
+          size="small"
+          variant="tonal"
+          color="primary"
+          prepend-icon="tabler-calendar-repeat"
+          class="text-no-wrap"
+          @click="emit('again', item)"
+        >
+          Request again
+        </VBtn>
+      </template>
     </VDataTable>
   </div>
 </template>
@@ -70,14 +85,17 @@ const props = defineProps<{
   data: any[]
 }>()
 
+const emit = defineEmits<{
+  (e: 'again', item: any): void
+}>()
+
 const search = ref("")
-const setModal = ref(false)
-const selectedItem = ref([])
 const headers = [
   { title: "Chief Complaint", key: "title" },
   { title: "Facility", key: "facility" },
   { title: "Schedule", key: "schedule", sortable: false },
   { title: "Status", key: "status", sortable: false },
+  { title: '', key: 'actions', sortable: false, align: 'end' as const },
 ]
 
 const filteredData = computed(() => {
