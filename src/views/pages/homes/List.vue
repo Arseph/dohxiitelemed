@@ -244,7 +244,7 @@ const meetingAt = (item: any, field: 'from_time' | 'to_time') => dayjs(`${item.d
 // Consultations this user starts (requested of them) or joins (they requested), not over yet
 const upcoming = computed(() => start.value
   .filter(item => item.RequestTo === active.value || item.Creator === active.value)
-  .filter(item => !Number(item.is_finished))
+  .filter(item => !Number(item.is_finished) && !item.cancelled_at)
   .map(item => {
     const from = meetingAt(item, 'from_time')
     const end = meetingAt(item, 'to_time')
@@ -584,13 +584,16 @@ onUnmounted(() => {
                 <VWindowItem value="start">
                   <Start
                     :data="start"
-                    :active_id="active"
+                    :active-id="active"
+                    @refresh="fetchTele"
                   />
                 </VWindowItem>
                 <VWindowItem value="join">
                   <Join
                     :data="start"
-                    :active_id="active"
+                    :active-id="active"
+                    @refresh="fetchTele"
+                    @requests="selectTab('requests')"
                   />
                 </VWindowItem>
                 <VWindowItem value="pending">
@@ -605,6 +608,7 @@ onUnmounted(() => {
                   <RequestPal
                     :data="req"
                     @again="requestAgain"
+                    @refresh="fetchTele"
                   />
                 </VWindowItem>
               </VWindow>

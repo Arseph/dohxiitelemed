@@ -73,13 +73,40 @@
         >
           Request again
         </VBtn>
+        <!-- Waiting for the physician to choose another time: the requester may withdraw it -->
+        <VBtn
+          v-else-if="isReconfirm(item)"
+          size="small"
+          variant="text"
+          color="error"
+          class="text-no-wrap"
+          @click="openWithdraw(item)"
+        >
+          Withdraw
+        </VBtn>
       </template>
     </VDataTable>
   </div>
+
+  <CancelConsultDialog
+    v-model="isWithdrawOpen"
+    :item="withdrawItem"
+    role="requester"
+    @done="onWithdrawn"
+  />
+
+  <VSnackbar
+    v-model="showMessage"
+    :timeout="5000"
+    location="bottom"
+  >
+    {{ message }}
+  </VSnackbar>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import CancelConsultDialog from '@/components/home/CancelConsultDialog.vue'
 
 const props = defineProps<{
   data: any[]
@@ -87,7 +114,25 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'again', item: any): void
+  (e: 'refresh'): void
 }>()
+
+// The dialog cancels the on-hold teleconsult (meet_id) behind the re-confirmation
+const withdrawItem = ref<any>(null)
+const isWithdrawOpen = ref(false)
+const message = ref('')
+const showMessage = ref(false)
+
+const openWithdraw = (item: any) => {
+  withdrawItem.value = { id: item.meet_id, title: item.title }
+  isWithdrawOpen.value = true
+}
+
+const onWithdrawn = (text: string) => {
+  message.value = text
+  showMessage.value = true
+  emit('refresh')
+}
 
 const search = ref("")
 const headers = [
@@ -108,6 +153,9 @@ const filteredData = computed(() => {
 // Accepted, then put back on hold by the physician's emergency/unavailability
 const isReconfirm = (item: any) => item.status === 'Pending' && !!item.meet_id
 
+// Accepted first, then cancelled or missed: the request keeps its teleconsult's id
+const isCancelledAfterAccept = (item: any) => item.status === 'Declined' && !!item.meet_id
+
 const resolveStatusVariant = (item: any) => {
   const status = item.status
   if (status === 'Accept')
@@ -116,6 +164,8 @@ const resolveStatusVariant = (item: any) => {
     return { color: 'warning', text: 'Needs re-confirmation' }
   else if (status === 'Pending')
     return { color: 'warning', text: 'Pending' }
+  else if (isCancelledAfterAccept(item))
+    return { color: 'error', text: 'Cancelled' }
   else if (status === 'Declined')
     return { color: 'error', text: 'Declined' }
   else

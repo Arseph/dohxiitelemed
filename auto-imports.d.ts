@@ -14,6 +14,8 @@ declare global {
   const EffectScope: typeof import('vue')['EffectScope']
   const FEEDBACK_CHANGE_EVENTS: typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']
   const FEEDBACK_REVIEWER_LEVELS: typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']
+  const LATE_MINUTES: typeof import('./src/composables/useConsultState')['LATE_MINUTES']
+  const MISSED_HOURS: typeof import('./src/composables/useConsultState')['MISSED_HOURS']
   const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
   const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
   const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
@@ -73,6 +75,7 @@ declare global {
   const firebaseConfig: typeof import('./src/utils/firebase')['firebaseConfig']
   const firebaseConfigured: typeof import('./src/utils/firebase')['firebaseConfigured']
   const firebaseVapidKey: typeof import('./src/utils/firebase')['firebaseVapidKey']
+  const formatClock: typeof import('./src/composables/useConsultState')['formatClock']
   const formatDate: typeof import('./src/@core/utils/formatters')['formatDate']
   const formatDateLong: typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']
   const formatDateShort: typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']
@@ -235,6 +238,7 @@ declare global {
   const useCloned: typeof import('@vueuse/core')['useCloned']
   const useColorMode: typeof import('@vueuse/core')['useColorMode']
   const useConfirmDialog: typeof import('@vueuse/core')['useConfirmDialog']
+  const useConsultState: typeof import('./src/composables/useConsultState')['useConsultState']
   const useCookie: typeof import('./src/@core/composable/useCookie')['useCookie']
   const useCounter: typeof import('@vueuse/core')['useCounter']
   const useCssModule: typeof import('vue')['useCssModule']
@@ -432,6 +436,8 @@ declare module 'vue' {
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
     readonly FEEDBACK_CHANGE_EVENTS: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']>
     readonly FEEDBACK_REVIEWER_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']>
+    readonly LATE_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['LATE_MINUTES']>
+    readonly MISSED_HOURS: UnwrapRef<typeof import('./src/composables/useConsultState')['MISSED_HOURS']>
     readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
     readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
     readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
@@ -491,6 +497,7 @@ declare module 'vue' {
     readonly firebaseConfig: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfig']>
     readonly firebaseConfigured: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfigured']>
     readonly firebaseVapidKey: UnwrapRef<typeof import('./src/utils/firebase')['firebaseVapidKey']>
+    readonly formatClock: UnwrapRef<typeof import('./src/composables/useConsultState')['formatClock']>
     readonly formatDate: UnwrapRef<typeof import('./src/@core/utils/formatters')['formatDate']>
     readonly formatDateLong: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']>
     readonly formatDateShort: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']>
@@ -649,6 +656,7 @@ declare module 'vue' {
     readonly useCloned: UnwrapRef<typeof import('@vueuse/core')['useCloned']>
     readonly useColorMode: UnwrapRef<typeof import('@vueuse/core')['useColorMode']>
     readonly useConfirmDialog: UnwrapRef<typeof import('@vueuse/core')['useConfirmDialog']>
+    readonly useConsultState: UnwrapRef<typeof import('./src/composables/useConsultState')['useConsultState']>
     readonly useCookie: UnwrapRef<typeof import('./src/@core/composable/useCookie')['useCookie']>
     readonly useCounter: UnwrapRef<typeof import('@vueuse/core')['useCounter']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>

@@ -1,137 +1,256 @@
-<template>
-    <div v-if="data.length === 0" class="text-center py-4 text-medium-emphasis">
-        No teleconsultation found
-    </div>
-    <VList
-        v-else
-        lines="two"
-        border
-        style="overflow-x: hidden;"
-    >
-        <template
-        v-for="(data, index) of data"
-        :key="data.id"
-        >
-        <VListItem>
-            <VListItemTitle class="pa-3">
-                <h2 :class="{ 'text-disabled': isFinished(data) }">{{ data.title }}</h2>
-                <VChip v-if="isFinished(data)" size="small" color="success" variant="tonal" class="mt-1">
-                    <VIcon start icon="tabler-circle-check" size="16" />
-                    Finished
-                </VChip>
-                <VChip v-else-if="isStarted(data)" size="small" color="primary" variant="tonal" class="mt-1">
-                    <VIcon start icon="tabler-player-play" size="16" />
-                    In progress
-                </VChip>
-            </VListItemTitle>
-            <VListItemSubtitle class="mt-1">
-            <VBadge
-                dot
-                location="start center"
-                offset-x="2"
-                color="primary"
-                class="me-3"
-            >
-                <span class="ms-4">{{data.encoded.facility.facilityname}}</span>
-            </VBadge>
-            <VSpacer></VSpacer>
-             <VChip
-                pill
-                :label="false"
-                class="mt-3"
-            >
-                <VIcon
-                    start
-                    icon="tabler-clock"
-                    color="warning"
-                />
-                <span>{{ formatTime(data.from_time) }} - {{ formatTime(data.to_time) }}</span>
-                <span class="text-sm text-disabled ml-3">Starts {{ humanReadable(`${data.date_meeting} ${data.from_time}`) }}</span>
-            </VChip>
-            </VListItemSubtitle>
-
-            <template #append>
-            <VBtn size="small" :disabled="!isMeetingOngoing(data) || isFinished(data)" @click="joinConsult(data)">
-                {{ isFinished(data) ? 'Finished' : 'Join' }}
-            </VBtn>
-            </template>
-        </VListItem>
-        <VDivider v-if="data.length > 1" />
-        </template>
-    </VList>
-</template>
 <script setup lang="ts">
-import { axiosIns } from '@/plugins/axios';
-import CryptoJS from 'crypto-js';
-import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
-import relativeTime from 'dayjs/plugin/relativeTime';
-import { useRouter } from 'vue-router';
-import { VIcon } from 'vuetify/lib/components/index.mjs';
-const router = useRouter()
-dayjs.extend(customParseFormat)
-dayjs.extend(relativeTime)
-const humanReadable = (time: string) => {
-  return dayjs(time).fromNow()
-}
-const parseTime = (time?: string) => {
-  const t = (time ?? '').trim()
-  const formats = ['HH:mm:ss', 'HH:mm', 'H:mm:ss', 'H:mm']
-  for (const f of formats) {
-    const d = dayjs(t, f, true) // strict parsing
-    if (d.isValid()) return d
-  }
-  return null
-}
-/**
- * Both are int columns that older rows leave null rather than 0, so these are
- * truthiness checks — `=== 1` would miss anything stored as the string "1".
- */
-const isFinished = (item: any) => Boolean(Number(item?.is_finished))
-const isStarted = (item: any) => Boolean(Number(item?.is_started))
+import CryptoJS from 'crypto-js'
+import dayjs from 'dayjs'
+import relativeTime from 'dayjs/plugin/relativeTime'
+import { useRouter } from 'vue-router'
+import CancelConsultDialog from '@/components/home/CancelConsultDialog.vue'
+import { formatClock, useConsultState } from '@/composables/useConsultState'
+import { axiosIns } from '@/plugins/axios'
 
-const isMeetingOngoing = (item: any) => {
-  const start = dayjs(`${item.date_meeting} ${item.from_time}`, ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD H:mm'])
-  const end = dayjs(`${item.date_meeting} ${item.to_time}`, ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD H:mm'])
-  const now = dayjs()
-  return now.isAfter(start)
-}
-const formatTime = (time?: string) => {
-  const d = parseTime(time)
-  return d ? d.format('h:mm A') : ''
-}
 const props = defineProps<{
-    data: any
-    active_id: number
+  data: any
+  activeId: number
 }>()
-const data = computed(() =>
-  props.data.filter((item: any) => item.Creator === props.active_id)
-)
-const joinConsult = async (item: any) => {
-    try {
-        const response = await axiosIns.get(`/api/enter-consult`, {
-        params: { consult_id: item.id }
-        })
-        if(!response.data.is_started) {
-            alert('Teleconsultation not yet started.')
-        } else if(response.data.is_finished) {
-            alert('Teleconsultation finished!')
-        } else {
-            sessionStorage.setItem('consultationData', JSON.stringify(item))
-            const conid = item.id
-            const secretKey = 'SecretKey'
-            const encryptedId = CryptoJS.AES.encrypt(conid.toString(), secretKey).toString()
 
-            const routeData = router.resolve({
-                name: 'tele.consultation',
-                params: { id: encryptedId },
-            })
-            window.open(routeData.href, '_blank')
-        }
-    } catch (error: any) {
-        console.error(error)
-        if (error?.response?.status === 404)
-            alert(error.response.data?.message || 'This teleconsultation is not available.')
+const emit = defineEmits<{
+  (e: 'refresh'): void
+  (e: 'requests'): void
+}>()
+
+dayjs.extend(relativeTime)
+
+const router = useRouter()
+const { now, startsAt, deadline, stateOf, wasMissed } = useConsultState()
+
+// Consultations this user requested
+const data = computed(() => props.data.filter((item: any) => item.Creator === props.activeId))
+
+const canJoin = (item: any) => !['cancelled', 'finished', 'upcoming'].includes(stateOf(item))
+const canCancel = (item: any) => ['upcoming', 'due', 'late', 'busy'].includes(stateOf(item))
+
+// Past the cutoff on this screen: ask the server (it has cancelled it, or a call
+// that ran over moved the cutoff). Fires once per change in the set.
+watch(() => data.value.filter((item: any) => stateOf(item) === 'missed').map((item: any) => item.id).join(','), ids => {
+  if (ids)
+    emit('refresh')
+})
+
+const message = ref('')
+const showMessage = ref(false)
+
+const notify = (text: string) => {
+  message.value = text
+  showMessage.value = true
+}
+
+const cancelItem = ref<any>(null)
+const isCancelOpen = ref(false)
+
+const openCancel = (item: any) => {
+  cancelItem.value = item
+  isCancelOpen.value = true
+}
+
+const onCancelled = (text: string) => {
+  notify(text)
+  emit('refresh')
+}
+
+const joinConsult = async (item: any) => {
+  try {
+    const response = await axiosIns.get('/api/enter-consult', { params: { consult_id: item.id } })
+
+    if (Number(response.data.is_finished)) {
+      notify('This teleconsultation has finished.')
+      emit('refresh')
     }
-};
+    else if (!Number(response.data.is_started)) {
+      notify('The physician has not started this teleconsultation yet. You will be notified when they do.')
+    }
+    else {
+      sessionStorage.setItem('consultationData', JSON.stringify(item))
+
+      const encryptedId = CryptoJS.AES.encrypt(item.id.toString(), 'SecretKey').toString()
+      const routeData = router.resolve({ name: 'tele.consultation', params: { id: encryptedId } })
+
+      window.open(routeData.href, '_blank')
+    }
+  }
+  catch (error: any) {
+    // Cancelled, missed or put on hold since the list was loaded
+    notify(error?.response?.data?.message || 'This teleconsultation is not available.')
+    emit('refresh')
+  }
+}
 </script>
+
+<template>
+  <div
+    v-if="data.length === 0"
+    class="text-center py-4 text-medium-emphasis"
+  >
+    No teleconsultation found
+  </div>
+  <VList
+    v-else
+    lines="two"
+    border
+    style="overflow-x: hidden;"
+  >
+    <template
+      v-for="(item, index) of data"
+      :key="item.id"
+    >
+      <VListItem>
+        <VListItemTitle class="pa-3">
+          <h2 :class="{ 'text-disabled': ['finished', 'cancelled'].includes(stateOf(item)) }">
+            {{ item.title }}
+          </h2>
+          <VChip
+            v-if="stateOf(item) === 'finished'"
+            size="small"
+            color="success"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-circle-check"
+              size="16"
+            />
+            Finished
+          </VChip>
+          <VChip
+            v-else-if="stateOf(item) === 'started'"
+            size="small"
+            color="primary"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-player-play"
+              size="16"
+            />
+            In progress
+          </VChip>
+          <VChip
+            v-else-if="stateOf(item) === 'cancelled'"
+            size="small"
+            color="error"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-calendar-cancel"
+              size="16"
+            />
+            {{ wasMissed(item) ? 'Not started by the physician' : 'Cancelled' }}
+          </VChip>
+          <VChip
+            v-else-if="stateOf(item) === 'busy'"
+            size="small"
+            color="info"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-hourglass"
+              size="16"
+            />
+            Physician is in another consultation
+          </VChip>
+          <VChip
+            v-else-if="['late', 'missed'].includes(stateOf(item))"
+            size="small"
+            color="warning"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-hourglass"
+              size="16"
+            />
+            Waiting for the physician · cancels at {{ deadline(item).format('h:mm A') }}
+          </VChip>
+        </VListItemTitle>
+        <VListItemSubtitle class="mt-1">
+          <VBadge
+            dot
+            location="start center"
+            offset-x="2"
+            color="primary"
+            class="me-3"
+          >
+            <span class="ms-4">{{ item.encoded?.facility?.facilityname }}</span>
+          </VBadge>
+          <div
+            v-if="stateOf(item) === 'cancelled'"
+            class="text-body-2 text-medium-emphasis text-wrap mt-2"
+          >
+            {{ item.cancel_reason }}
+            <a
+              href="#"
+              class="text-primary text-no-wrap"
+              @click.prevent="emit('requests')"
+            >Request again in My Requests</a>
+          </div>
+          <VChip
+            v-else
+            pill
+            :label="false"
+            class="mt-3"
+          >
+            <VIcon
+              start
+              icon="tabler-clock"
+              color="warning"
+            />
+            <span>{{ formatClock(item.from_time) }} - {{ formatClock(item.to_time) }}</span>
+            <span class="text-sm text-disabled ms-3">Starts {{ startsAt(item).from(now) }}</span>
+          </VChip>
+        </VListItemSubtitle>
+
+        <template #append>
+          <div class="d-flex flex-column align-end gap-2">
+            <VBtn
+              size="small"
+              :disabled="!canJoin(item)"
+              @click="joinConsult(item)"
+            >
+              {{ stateOf(item) === 'finished' ? 'Finished' : 'Join' }}
+            </VBtn>
+            <VBtn
+              v-if="canCancel(item)"
+              size="small"
+              variant="text"
+              color="error"
+              @click="openCancel(item)"
+            >
+              Cancel
+            </VBtn>
+          </div>
+        </template>
+      </VListItem>
+      <VDivider v-if="index < data.length - 1" />
+    </template>
+  </VList>
+
+  <CancelConsultDialog
+    v-model="isCancelOpen"
+    :item="cancelItem"
+    role="requester"
+    @done="onCancelled"
+  />
+
+  <VSnackbar
+    v-model="showMessage"
+    :timeout="5000"
+    location="bottom"
+  >
+    {{ message }}
+  </VSnackbar>
+</template>

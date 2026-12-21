@@ -642,8 +642,8 @@ async function startCall() {
   }
   catch (error: any) {
     console.error(error)
-    // e.g. the physician put this consult on hold (emergency) after the page was opened
-    if (error?.response?.status === 404)
+    // Put on hold (404), or cancelled / missed (409) after the page was opened
+    if ([404, 409].includes(error?.response?.status))
       alert(error.response.data?.message || 'This teleconsultation is not available.')
   }
 }
