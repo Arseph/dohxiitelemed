@@ -196,6 +196,15 @@ const updateDateTime = () => {
   date.value = current.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 }
 
+const timeParts = computed(() => {
+  const cut = time.value.lastIndexOf(' ')
+  const suffix = cut > 0 ? time.value.slice(cut + 1) : ''
+
+  return /^[ap]\.?m\.?$/i.test(suffix)
+    ? { clock: time.value.slice(0, cut), meridiem: suffix }
+    : { clock: time.value, meridiem: '' }
+})
+
 /* ---------- Hero summary: greeting and the next consultation ---------- */
 const store = useStore()
 
@@ -333,68 +342,78 @@ onUnmounted(() => {
       class="home-hero mb-6"
       flat
     >
+      <!--
+        Desktop: two sides. Left, what matters for the day (greeting, what's next,
+        Refresh); right, the clock. Phones: one column, as before, through grid areas.
+      -->
       <VCardText class="home-hero__body">
-        <div class="home-hero__clock">
+        <div class="home-hero__intro">
           <p class="home-hero__greeting">
             {{ greeting }}
           </p>
-          <p class="home-hero__date">
-            {{ date }}
-          </p>
+
+          <!-- What's next: today's count and the nearest consultation, one tap from its list -->
+          <div
+            v-if="hasLoaded"
+            class="home-hero__summary"
+          >
+            <span class="home-hero__stat">
+              <VIcon
+                icon="tabler-calendar-event"
+                size="18"
+              />
+              {{ todayCount === 0 ? 'No more consultations today' : `${todayCount} consultation${todayCount === 1 ? '' : 's'} left today` }}
+            </span>
+            <button
+              v-if="nextUp"
+              type="button"
+              class="home-hero__next"
+              @click="selectTab(nextUp.tab)"
+            >
+              <VIcon
+                :icon="nextUp.ongoing ? 'tabler-player-play' : 'tabler-clock'"
+                size="18"
+              />
+              <span class="home-hero__next-text">
+                Next: <strong>{{ nextUp.title }}</strong> · {{ nextUp.when }} ({{ nextUp.relative }})
+              </span>
+              <VIcon
+                icon="tabler-chevron-right"
+                size="18"
+              />
+            </button>
+          </div>
+
+          <div class="home-hero__actions">
+            <!--
+              Lists refresh on their own after any action and on push, but an explicit
+              control matters when someone is waiting on a colleague to schedule.
+            -->
+            <VBtn
+              variant="tonal"
+              color="white"
+              prepend-icon="tabler-refresh"
+              :loading="isRefreshing"
+              @click="fetchTele"
+            >
+              Refresh
+            </VBtn>
+          </div>
+        </div>
+
+        <div class="home-hero__clock">
           <p
             class="home-hero__time"
             aria-live="off"
           >
-            {{ time }}
+            {{ timeParts.clock }}<span
+              v-if="timeParts.meridiem"
+              class="home-hero__meridiem"
+            >{{ timeParts.meridiem }}</span>
           </p>
-        </div>
-
-        <!-- What's next: today's count and the nearest consultation, one tap from its list -->
-        <div
-          v-if="hasLoaded"
-          class="home-hero__summary"
-        >
-          <span class="home-hero__stat">
-            <VIcon
-              icon="tabler-calendar-event"
-              size="18"
-            />
-            {{ todayCount === 0 ? 'No more consultations today' : `${todayCount} consultation${todayCount === 1 ? '' : 's'} left today` }}
-          </span>
-          <button
-            v-if="nextUp"
-            type="button"
-            class="home-hero__next"
-            @click="selectTab(nextUp.tab)"
-          >
-            <VIcon
-              :icon="nextUp.ongoing ? 'tabler-player-play' : 'tabler-clock'"
-              size="18"
-            />
-            <span class="home-hero__next-text">
-              Next: <strong>{{ nextUp.title }}</strong> · {{ nextUp.when }} ({{ nextUp.relative }})
-            </span>
-            <VIcon
-              icon="tabler-chevron-right"
-              size="18"
-            />
-          </button>
-        </div>
-
-        <div class="home-hero__actions">
-          <!--
-            Lists refresh on their own after any action and on push, but an explicit
-            control matters when someone is waiting on a colleague to schedule.
-          -->
-          <VBtn
-            variant="tonal"
-            color="white"
-            prepend-icon="tabler-refresh"
-            :loading="isRefreshing"
-            @click="fetchTele"
-          >
-            Refresh
-          </VBtn>
+          <p class="home-hero__date">
+            {{ date }}
+          </p>
         </div>
       </VCardText>
     </VCard>
@@ -602,34 +621,73 @@ onUnmounted(() => {
   background: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgba(var(--v-theme-primary), 0.78) 100%);
   color: #fff;
 
-  &__body {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1.25rem 1.5rem !important;
+  p {
+    margin: 0;
   }
 
-  &__date {
-    margin: 0;
-    font-size: 0.95rem;
-    opacity: 0.9;
+  /*
+    Phones and tablets: one column through grid areas (the intro and clock wrappers
+    step aside with display: contents), in the same order as before:
+      greeting   | Refresh
+      date       |
+      time       |
+      what's next (full width)
+  */
+  &__body {
+    display: grid;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    grid-template-areas:
+      "greeting actions"
+      "date     actions"
+      "time     actions"
+      "summary  summary";
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 1.25rem !important;
+    padding-inline: 1.5rem !important;
+  }
+
+  &__intro,
+  &__clock {
+    display: contents;
   }
 
   &__greeting {
-    margin: 0;
     font-size: 1.05rem;
     font-weight: 600;
+    grid-area: greeting;
+  }
+
+  &__date {
+    font-size: 0.95rem;
+    grid-area: date;
+    opacity: 0.9;
+  }
+
+  &__time {
+    font-size: clamp(2rem, 6vw, 2.75rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    grid-area: time;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+
+  &__meridiem {
+    font-size: 0.45em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    margin-inline-start: 0.3em;
+    opacity: 0.85;
   }
 
   &__summary {
     display: flex;
-    flex: 1 1 100%;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.5rem;
-    order: 3;
+    grid-area: summary;
+    margin-block-start: 0.75rem;
   }
 
   &__stat,
@@ -670,68 +728,81 @@ onUnmounted(() => {
   &__actions {
     display: flex;
     flex-wrap: wrap;
+    align-self: start;
     gap: 0.5rem;
+    grid-area: actions;
   }
 
-  &__time {
-    margin: 0;
-    font-size: clamp(2rem, 6vw, 2.75rem);
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    line-height: 1.1;
-  }
-
-  // Desktop: the original blurred-photo card, centred. The photo sits over the green
-  // gradient, so if picsum is slow, blocked or offline the card stays green and readable
-  // instead of white-on-white. The dark wash keeps white text legible on any photo.
+  /*
+    Desktop: the original blurred photo, now split in two. The day on the left
+    (greeting, what's next, Refresh), the clock on the right. The wash is darker on
+    the left, where the smaller text sits; the photo sits over the green gradient,
+    so if picsum is slow or blocked the card stays green and readable.
+  */
   @media (min-width: 960px) {
     background:
-      linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0.25) 100%),
       url("https://picsum.photos/1200/400?blur=2") center / cover no-repeat,
       linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, rgba(var(--v-theme-primary), 0.78) 100%);
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 
     &__body {
-      flex-direction: column;
-      justify-content: center;
-      gap: 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
       min-block-size: 200px;
-      text-align: center;
+      padding-block: 1.75rem !important;
+      padding-inline: 2.25rem !important;
     }
 
-    &__date {
-      order: 2;
-      font-size: 1.25rem;
-      font-weight: 500;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    &__intro,
+    &__clock {
+      display: flex;
+      flex-direction: column;
+    }
+
+    &__intro {
+      flex: 1 1 auto;
+      align-items: flex-start;
+      gap: 0.75rem;
+      min-inline-size: 0;
+    }
+
+    &__greeting {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    &__summary {
+      margin-block-start: 0;
+    }
+
+    &__actions {
+      margin-block-start: 0.25rem;
+    }
+
+    // A hairline between the two sides, so the clock reads as its own panel
+    &__clock {
+      flex: none;
+      align-items: flex-end;
+      border-inline-start: 1px solid rgba(255, 255, 255, 0.28);
+      gap: 0.25rem;
+      padding-inline-start: 2rem;
+      text-align: end;
     }
 
     &__time {
       font-size: 3.5rem;
+      line-height: 1;
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
     }
 
-    &__clock {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-    }
-
-    &__greeting {
-      order: 3;
+    &__date {
       font-size: 1.1rem;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-    }
-
-    &__summary {
-      flex: none;
-      align-items: center;
-      order: 0;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-    }
-
-    &__actions {
-      justify-content: center;
+      font-weight: 500;
     }
   }
 }
