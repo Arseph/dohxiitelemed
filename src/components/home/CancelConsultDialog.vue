@@ -5,12 +5,17 @@ import { axiosIns } from '@/plugins/axios'
  * "Can't start" (physician) / "Cancel" (requester) for an accepted teleconsultation
  * that has not started. A reason is required: the other side is notified with it.
  * The physician may instead move it back to their Pending requests to choose
- * another time; the requester can only cancel (and request again).
+ * another time; the requester can only cancel (and request again). With
+ * `request`, the requester withdraws a request the physician hasn't answered.
  */
 const props = defineProps<{
   modelValue: boolean
   item: any | null
   role: 'physician' | 'requester'
+
+  // Withdraw a Pending request (item.id is the request's id) instead of
+  // cancelling an accepted teleconsultation (item.id is the teleconsult's id)
+  request?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -25,7 +30,9 @@ const REASONS = {
   requester: ['Patient is no longer available', 'Patient was referred elsewhere', 'Connection or power problem', OTHER],
 }
 
-const reasons = computed(() => REASONS[props.role])
+const WITHDRAW_REASONS = ['Patient is no longer available', 'Patient was referred elsewhere', 'Sent by mistake', OTHER]
+
+const reasons = computed(() => (props.request ? WITHDRAW_REASONS : REASONS[props.role]))
 const choice = ref<string>(REASONS[props.role][0])
 const otherText = ref('')
 const mode = ref<'cancel' | 'reschedule'>('cancel')
@@ -59,7 +66,9 @@ const submit = async () => {
   saving.value = true
   error.value = ''
   try {
-    const { data } = await axiosIns.post(`/api/teleconsultation/${props.item.id}/cancel`, {
+    const url = props.request ? `/api/requests/${props.item.id}/withdraw` : `/api/teleconsultation/${props.item.id}/cancel`
+
+    const { data } = await axiosIns.post(url, {
       reason: reason.value,
       reschedule: forPhysician.value && mode.value === 'reschedule',
     })
@@ -104,7 +113,7 @@ const submit = async () => {
             <VIcon icon="tabler-alert-octagon" />
           </VAvatar>
         </template>
-        <VCardTitle>{{ forPhysician ? 'Can\'t start this teleconsultation?' : 'Cancel this teleconsultation?' }}</VCardTitle>
+        <VCardTitle>{{ request ? 'Withdraw this request?' : forPhysician ? 'Can\'t start this teleconsultation?' : 'Cancel this teleconsultation?' }}</VCardTitle>
         <VCardSubtitle class="text-wrap">
           {{ item.title }}
         </VCardSubtitle>
@@ -177,7 +186,7 @@ const submit = async () => {
           v-else
           class="text-body-2 text-medium-emphasis mt-3 mb-0"
         >
-          The physician is notified. You can request again from My Requests.
+          The physician is notified. You can {{ request ? 'send a new request' : 'request again' }} from My Requests.
         </p>
 
         <VAlert
@@ -206,7 +215,7 @@ const submit = async () => {
           :loading="saving"
           @click="submit"
         >
-          {{ forPhysician && mode === 'reschedule' ? 'Move to Pending' : 'Cancel teleconsultation' }}
+          {{ request ? 'Withdraw request' : forPhysician && mode === 'reschedule' ? 'Move to Pending' : 'Cancel teleconsultation' }}
         </VBtn>
       </VCardActions>
     </VCard>

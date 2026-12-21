@@ -49,6 +49,9 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
   started: { icon: 'tabler-video', color: 'tele-join', label: 'Started' },
   finished: { icon: 'tabler-video-off', color: 'secondary', label: 'Finished' },
   reminder: { icon: 'tabler-bell-ringing', color: 'accent', label: 'Reminder' },
+
+  // To the physician: a requester withdrew a request not answered yet (no chime)
+  withdrawn: { icon: 'tabler-arrow-back-up', color: 'secondary', label: 'Withdrawn' },
   feedback: { icon: 'tabler-message-dots', color: 'primary', label: 'Feedback' },
   summary: { icon: 'tabler-stack-2', color: 'secondary', label: 'More' },
 }

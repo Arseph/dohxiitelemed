@@ -104,6 +104,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 - In an emergency it takes two clicks: **Can't start**, then **Cancel teleconsultation**.
 
 **Requesters**
+- Under My Requests, a request the doctor **hasn't answered yet** has a **Withdraw** button (*Patient is no longer available*, *Patient was referred elsewhere*, *Sent by mistake*, Other). It shows **Withdrawn** with the reason and Request again. The doctor gets **"Request withdrawn"** (no chime), and it leaves their Pending tab. If the doctor accepts at the same moment, only one wins: the requester is told it was just accepted (cancel it from Join), or the doctor is told *"The requester withdrew this request."*
 - On Join, a teleconsultation that hasn't started has a **Cancel** button (*Patient is no longer available*, *Patient was referred elsewhere*, *Connection or power problem*, Other). The doctor is notified with the reason.
 - A teleconsultation the doctor moved shows **Needs re-confirmation** under My Requests, with a **Withdraw** button, so the requester never waits on it forever.
 - If the doctor doesn't choose a new time within **24 hours** of moving it (by "Can't start" or a day off), it **closes**: the request shows Cancelled with *"The physician did not choose a new time within 24 hours. Please request another time."* and Request again. The requester gets **"Re-confirmation expired"**, and the doctor gets **"Re-confirmation closed: no reply in 24 hours"** (amber, no chime). The accept dialog shows the doctor when it will close.
@@ -164,6 +165,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 | Endpoint | Change |
 |---|---|
 | `POST /api/teleconsultation/{id}/cancel` (new) | Body: `reason` (required, max 200) and `reschedule` (boolean, doctor only). Returns `outcome`: `cancelled` or `on_hold`. 404 for non-participants; 409 if it has started, finished or been cancelled; 403 if a requester sends `reschedule`. |
+| `POST /api/requests/{id}/withdraw` (new) | The requester withdraws their own Pending request. Body: `reason` (required, max 200). It becomes `Declined` with remarks *"Withdrawn by the requester: …"*. 404 for anyone else; 409 if it was already answered or closed, or is a re-confirmation (those use the cancel endpoint). |
 | `GET /api/start-consult` | Starts the consult only when called by its `doctor_id`. **409** `{ message, cancelled: true }` for a cancelled one. |
 | `GET /api/enter-consult` | **409** for a cancelled one; on-hold ones still return 404. |
 | `GET /api/teleconsultation` | Today's `data` includes cancelled consults. Not-started rows add `doctor_in_call` and `cancels_at`. |
@@ -171,6 +173,7 @@ Also part of this sprint's scheduling task. Before this, an accepted teleconsult
 **Notification types**
 - `late` (new): amber, chime. Used for "not started", "has not started yet" and "in another consultation".
 - `cancelled` (new): red, chime.
+- `withdrawn` (new): grey, no chime. To the doctor when a request is withdrawn.
 - `reconfirm`: also sent when the doctor moves a consult with "Can't start".
 
 **Frontend**
@@ -213,8 +216,9 @@ Use one requester (`testrhu`) and one doctor (`testdoctor`).
 6. **Missed:** on a test database, set a consult's `from_time` back more than 2 hours and run `php artisan teleconsult:follow-up`.
 7. **Never ended:** start a consult and close the tab without End. On a test database, set its `start_time` back more than 4 hours and run `php artisan teleconsult:follow-up`. It shows Closed automatically and both sides are told.
 8. **Re-confirmation expiry:** move a consult with "Can't start → Move it to another time". On a test database, set its request's `updated_at` back 25 hours and run `php artisan teleconsult:expire-requests`. Both sides are told, and My Requests shows Cancelled.
+9. **Withdraw a request:** as the requester, send a request, then **Withdraw** it under My Requests. The doctor is notified, and it leaves their Pending tab.
 
 Run on 2026-12-21:
-- **82 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, the auto-close of calls never ended, and re-confirmation expiry (both added after the live run).
+- **92 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, the auto-close of calls never ended, re-confirmation expiry, and withdrawing requests (all three added after the live run).
 - **A live 8-step run** with test accounts and real notifications, all as expected. Its rows were deleted afterwards.
 - An independent code review. Its six findings were fixed before the live run.

@@ -73,9 +73,9 @@
         >
           Request again
         </VBtn>
-        <!-- Waiting for the physician to choose another time: the requester may withdraw it -->
+        <!-- Not answered yet, or waiting for the physician to choose another time: the requester may withdraw it -->
         <VBtn
-          v-else-if="isReconfirm(item)"
+          v-else-if="item.status === 'Pending'"
           size="small"
           variant="text"
           color="error"
@@ -92,6 +92,7 @@
     v-model="isWithdrawOpen"
     :item="withdrawItem"
     role="requester"
+    :request="withdrawAsRequest"
     @done="onWithdrawn"
   />
 
@@ -117,14 +118,18 @@ const emit = defineEmits<{
   (e: 'refresh'): void
 }>()
 
-// The dialog cancels the on-hold teleconsult (meet_id) behind the re-confirmation
+// A re-confirmation is withdrawn by cancelling its on-hold teleconsult (meet_id);
+// a request not answered yet is withdrawn as a request
 const withdrawItem = ref<any>(null)
 const isWithdrawOpen = ref(false)
+const withdrawAsRequest = ref(false)
 const message = ref('')
 const showMessage = ref(false)
 
 const openWithdraw = (item: any) => {
-  withdrawItem.value = { id: item.meet_id, title: item.title }
+  // Not a re-confirmation (no teleconsult behind it yet)
+  withdrawAsRequest.value = !item.meet_id
+  withdrawItem.value = { id: withdrawAsRequest.value ? item.id : item.meet_id, title: item.title }
   isWithdrawOpen.value = true
 }
 
@@ -156,6 +161,8 @@ const isReconfirm = (item: any) => item.status === 'Pending' && !!item.meet_id
 // Accepted first, then cancelled or missed: the request keeps its teleconsult's id
 const isCancelledAfterAccept = (item: any) => item.status === 'Declined' && !!item.meet_id
 
+const isWithdrawn = (item: any) => item.status === 'Declined' && String(item.remarks ?? '').startsWith('Withdrawn by the requester')
+
 const resolveStatusVariant = (item: any) => {
   const status = item.status
   if (status === 'Accept')
@@ -164,6 +171,8 @@ const resolveStatusVariant = (item: any) => {
     return { color: 'warning', text: 'Needs re-confirmation' }
   else if (status === 'Pending')
     return { color: 'warning', text: 'Pending' }
+  else if (isWithdrawn(item))
+    return { color: 'secondary', text: 'Withdrawn' }
   else if (isCancelledAfterAccept(item))
     return { color: 'error', text: 'Cancelled' }
   else if (status === 'Declined')

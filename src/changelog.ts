@@ -86,7 +86,7 @@ export const changelog: ChangelogEntry[] = [
     title: 'Notifications, scheduling and medical history',
     changes: [
       n('Doctors: "Can\'t start" on a teleconsultation, for an emergency. Cancel it with a reason, or move it back to your Pending requests to choose another time.'),
-      n('Requesters can cancel an accepted teleconsultation before it starts, or withdraw one waiting for the doctor to choose a new time. The doctor is told why.'),
+      n('Requesters can withdraw a request the doctor hasn\'t answered yet, cancel an accepted teleconsultation before it starts, or withdraw one waiting for the doctor to choose a new time. The doctor is told why.'),
       n('A teleconsultation waiting for the doctor to choose a new time closes after 24 hours without one. The requester is asked to request another time.'),
       n('15 minutes after its time, a teleconsultation that hasn\'t started reminds the doctor, and the requester is told the doctor was reminded.'),
       n('A teleconsultation not started within 2 hours of its time is cancelled. The requester is asked to request another time, and Request again works for it.'),
