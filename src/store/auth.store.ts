@@ -96,6 +96,8 @@ const auth: Module<AuthState, RootState> = {
         const token = response.data.accessToken
         if (token) {
           authStorage.startSession(token, Boolean(form.remember))
+          // WhatsNewDialog shows once after this sign-in (unless the user turned it off)
+          sessionStorage.setItem('telemed:whats-new-pending', '1')
           await dispatch('user')
         }
       } catch (error) {

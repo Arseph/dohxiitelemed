@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { authStorage } from '@/utils/authStorage'
 import NotificationToasts from '@/components/NotificationToasts.vue'
+import FeedbackLauncher from '@/components/FeedbackLauncher.vue'
 import ScrollToTop from '@core/components/ScrollToTop.vue'
 import initCore from '@core/initCore'
 import { initConfigStore, useConfigStore } from '@core/stores/config'
@@ -55,6 +56,7 @@ watch(isOnline, (status) => {
         <RouterView />
         <Offline />
         <NotificationToasts />
+        <FeedbackLauncher />
         <ScrollToTop />
       </div>
     </VApp>

@@ -7,6 +7,10 @@ export interface ScheduleSlot {
   to: string
   available: boolean
   reason: 'past' | 'booked' | 'unavailable' | null
+
+  // Pending requests already waiting on this time (they don't hold it: the
+  // physician accepts one and the others are declined)
+  requests?: number
 }
 
 export interface NextAvailable extends ScheduleSlot {

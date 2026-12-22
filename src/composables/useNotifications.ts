@@ -39,9 +39,24 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
   declined: { icon: 'tabler-calendar-x', color: 'error', label: 'Declined' },
   reconfirm: { icon: 'tabler-alert-triangle', color: 'warning', label: 'Re-confirm' },
   unavailable: { icon: 'tabler-calendar-off', color: 'warning', label: 'Schedule change' },
+
+  // To the physician: a request closed itself after going unanswered (nothing to do, so no chime)
+  expired: { icon: 'tabler-clock-x', color: 'warning', label: 'Expired' },
+
+  // An accepted consult not started on time (physician nudged), or cancelled before it started
+  late: { icon: 'tabler-clock-exclamation', color: 'warning', label: 'Not started' },
+  cancelled: { icon: 'tabler-calendar-cancel', color: 'error', label: 'Cancelled' },
   started: { icon: 'tabler-video', color: 'tele-join', label: 'Started' },
   finished: { icon: 'tabler-video-off', color: 'secondary', label: 'Finished' },
   reminder: { icon: 'tabler-bell-ringing', color: 'accent', label: 'Reminder' },
+
+  // To the physician: a requester withdrew a request not answered yet (no chime)
+  withdrawn: { icon: 'tabler-arrow-back-up', color: 'secondary', label: 'Withdrawn' },
+
+  // Inside the call: the physician is waiting for the requester, or stepped away for now
+  waiting: { icon: 'tabler-door-enter', color: 'warning', label: 'Waiting for you' },
+  paused: { icon: 'tabler-player-pause', color: 'warning', label: 'Paused' },
+  feedback: { icon: 'tabler-message-dots', color: 'primary', label: 'Feedback' },
   summary: { icon: 'tabler-stack-2', color: 'secondary', label: 'More' },
 }
 
@@ -49,7 +64,7 @@ export const notificationStyle = (type: string) => STYLES[type] ?? { icon: 'tabl
 
 // Types that need someone to act soon: their toast stays longer and plays a chime
 // (accepted/declined included: the requesting facility has to act on the answer)
-export const URGENT_TYPES = ['request', 'accepted', 'declined', 'reconfirm', 'unavailable', 'reminder', 'started']
+export const URGENT_TYPES = ['request', 'accepted', 'declined', 'reconfirm', 'unavailable', 'reminder', 'started', 'late', 'cancelled', 'waiting', 'paused']
 
 const items = ref<AppNotification[]>([])
 const toasts = ref<AppNotification[]>([])
