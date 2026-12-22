@@ -20,12 +20,12 @@ const emit = defineEmits<{
 dayjs.extend(relativeTime)
 
 const router = useRouter()
-const { now, startsAt, deadline, stateOf, wasMissed } = useConsultState()
+const { now, startsAt, deadline, stateOf, wasMissed, endLabel } = useConsultState()
 
 // Consultations this user requested
 const data = computed(() => props.data.filter((item: any) => item.Creator === props.activeId))
 
-const canJoin = (item: any) => !['cancelled', 'finished', 'upcoming'].includes(stateOf(item))
+const canJoin = (item: any) => !['cancelled', 'finished', 'paused', 'upcoming'].includes(stateOf(item))
 const canCancel = (item: any) => ['upcoming', 'due', 'late', 'busy'].includes(stateOf(item))
 
 // Past the cutoff on this screen: ask the server (it has cancelled it, or a call
@@ -109,16 +109,30 @@ const joinConsult = async (item: any) => {
           <VChip
             v-if="stateOf(item) === 'finished'"
             size="small"
-            color="success"
+            :color="endLabel(item) ? 'secondary' : 'success'"
             variant="tonal"
             class="mt-1"
           >
             <VIcon
               start
-              icon="tabler-circle-check"
+              :icon="item.outcome === 'no_show' ? 'tabler-user-x' : item.outcome === 'interrupted' ? 'tabler-player-stop' : 'tabler-circle-check'"
               size="16"
             />
-            {{ item.auto_closed_at ? 'Closed automatically' : 'Finished' }}
+            {{ item.outcome === 'no_show' ? 'Closed · you did not join' : endLabel(item) ?? (item.auto_closed_at ? 'Closed automatically' : 'Finished') }}
+          </VChip>
+          <VChip
+            v-else-if="stateOf(item) === 'paused'"
+            size="small"
+            color="warning"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-player-pause"
+              size="16"
+            />
+            Physician stepped away · you'll be notified
           </VChip>
           <VChip
             v-else-if="stateOf(item) === 'started'"
@@ -192,6 +206,22 @@ const joinConsult = async (item: any) => {
             class="text-body-2 text-medium-emphasis text-wrap mt-2"
           >
             {{ item.cancel_reason }}
+            <a
+              href="#"
+              class="text-primary text-no-wrap"
+              @click.prevent="emit('requests')"
+            >Request again in My Requests</a>
+          </div>
+          <div
+            v-else-if="stateOf(item) === 'paused'"
+            class="text-body-2 text-medium-emphasis text-wrap mt-2"
+          >
+            {{ item.pause_reason }}. Join again when they are back.
+          </div>
+          <div
+            v-else-if="endLabel(item)"
+            class="text-body-2 text-medium-emphasis text-wrap mt-2"
+          >
             <a
               href="#"
               class="text-primary text-no-wrap"

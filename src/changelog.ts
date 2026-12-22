@@ -33,7 +33,7 @@ export const changelog: ChangelogEntry[] = [
     changes: [
       n('"What\'s new" opens once after you sign in, so you see each update.'),
       n('Tick "Don\'t show after sign-in until the next update" to skip it; the next update shows again.'),
-      i('Redesigned "What\'s new": a timeline of versions with dates, and changes grouped into New, Improved and Fixed.'),
+      i('Redesigned "What\'s new": a timeline of versions, and changes grouped into New, Improved and Fixed.'),
     ],
   },
 
@@ -92,7 +92,12 @@ export const changelog: ChangelogEntry[] = [
       n('A teleconsultation not started within 2 hours of its time is cancelled. The requester is asked to request another time, and Request again works for it.'),
       n('If the doctor is still in another teleconsultation, the next one waits: it isn\'t cancelled, the doctor isn\'t interrupted by a chime, and the requester is told why. The 2 hours count from when that call ends.'),
       n('A teleconsultation started but never ended (for example, the browser was closed without End) is closed automatically 4 hours after it started, and both sides are told.'),
-      i('Start and Join show when a teleconsultation is late, waiting, in progress, cancelled or missed, with the reason.'),
+      n('Doctors can leave a call for now with a reason ("Leave for now"), then pick it up with Resume under Start. The requester is told and the call reconnects when they return. If it isn\'t resumed that day, it is closed as interrupted.'),
+      n('Or continue another day: the teleconsultation goes back to your Pending requests to choose a new time, and what was written in its forms is kept.'),
+      n('If the requester hasn\'t joined 5 minutes after the doctor starts, they are reminded that the doctor is waiting. After 10 minutes the doctor can close it with "Requester didn\'t join", and after 30 minutes it closes by itself. The requester can request again, and the doctor can still write notes.'),
+      i('The dashboard counts only teleconsultations that took place as finished. Ones nobody joined or that were interrupted are shown apart.'),
+      i('Start and Join show when a teleconsultation is late, waiting, in progress, paused, cancelled or missed, with the reason.'),
+      i('Home loads and refreshes faster.'),
       i('A cancelled teleconsultation frees its time for new requests.'),
       i('Medical history is visible to doctors only.'),
       i('The notification chime is louder and longer, and also plays for accepted and declined requests.'),

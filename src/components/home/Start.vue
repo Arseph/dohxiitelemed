@@ -19,19 +19,20 @@ const emit = defineEmits<{
 dayjs.extend(relativeTime)
 
 const router = useRouter()
-const { now, startsAt, deadline, stateOf, wasMissed } = useConsultState()
+const { now, startsAt, deadline, stateOf, wasMissed, endLabel } = useConsultState()
 
 // Consultations requested of this physician
 const data = computed(() => props.data.filter((item: any) => item.RequestTo === props.activeId))
 
 // 'missed' too: the server has the final say (a call that ran over moves the cutoff)
-const canStart = (item: any) => ['due', 'late', 'busy', 'missed', 'started'].includes(stateOf(item))
+const canStart = (item: any) => ['due', 'late', 'busy', 'missed', 'started', 'paused'].includes(stateOf(item))
 const canCancel = (item: any) => ['upcoming', 'due', 'late', 'busy'].includes(stateOf(item))
 
 const startLabel = (item: any) => ({
   cancelled: 'Cancelled',
   finished: 'Finished',
   started: 'Rejoin',
+  paused: 'Resume',
 }[stateOf(item) as string] ?? 'Start')
 
 // Past the cutoff on this screen: ask the server (it has cancelled it, or a call
@@ -114,16 +115,30 @@ const startConsult = async (item: any) => {
           <VChip
             v-if="stateOf(item) === 'finished'"
             size="small"
-            color="success"
+            :color="endLabel(item) ? 'secondary' : 'success'"
             variant="tonal"
             class="mt-1"
           >
             <VIcon
               start
-              icon="tabler-circle-check"
+              :icon="item.outcome === 'no_show' ? 'tabler-user-x' : item.outcome === 'interrupted' ? 'tabler-player-stop' : 'tabler-circle-check'"
               size="16"
             />
-            {{ item.auto_closed_at ? 'Closed automatically' : 'Finished' }}
+            {{ endLabel(item) ?? (item.auto_closed_at ? 'Closed automatically' : 'Finished') }}
+          </VChip>
+          <VChip
+            v-else-if="stateOf(item) === 'paused'"
+            size="small"
+            color="warning"
+            variant="tonal"
+            class="mt-1"
+          >
+            <VIcon
+              start
+              icon="tabler-player-pause"
+              size="16"
+            />
+            Paused · Resume today, or it closes
           </VChip>
           <VChip
             v-else-if="stateOf(item) === 'started'"
@@ -197,6 +212,18 @@ const startConsult = async (item: any) => {
             class="text-body-2 text-medium-emphasis text-wrap mt-2"
           >
             {{ item.cancel_reason }}
+          </div>
+          <div
+            v-else-if="stateOf(item) === 'paused'"
+            class="text-body-2 text-medium-emphasis text-wrap mt-2"
+          >
+            You stepped away: {{ item.pause_reason }}. The requester was told.
+          </div>
+          <div
+            v-else-if="item.outcome === 'no_show'"
+            class="text-body-2 text-medium-emphasis text-wrap mt-2"
+          >
+            You can still write your notes in its forms, from the patient's profile.
           </div>
           <VChip
             v-else

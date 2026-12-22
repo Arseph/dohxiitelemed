@@ -52,6 +52,10 @@ const STYLES: Record<string, { icon: string; color: string; label: string }> = {
 
   // To the physician: a requester withdrew a request not answered yet (no chime)
   withdrawn: { icon: 'tabler-arrow-back-up', color: 'secondary', label: 'Withdrawn' },
+
+  // Inside the call: the physician is waiting for the requester, or stepped away for now
+  waiting: { icon: 'tabler-door-enter', color: 'warning', label: 'Waiting for you' },
+  paused: { icon: 'tabler-player-pause', color: 'warning', label: 'Paused' },
   feedback: { icon: 'tabler-message-dots', color: 'primary', label: 'Feedback' },
   summary: { icon: 'tabler-stack-2', color: 'secondary', label: 'More' },
 }
@@ -60,7 +64,7 @@ export const notificationStyle = (type: string) => STYLES[type] ?? { icon: 'tabl
 
 // Types that need someone to act soon: their toast stays longer and plays a chime
 // (accepted/declined included: the requesting facility has to act on the answer)
-export const URGENT_TYPES = ['request', 'accepted', 'declined', 'reconfirm', 'unavailable', 'reminder', 'started', 'late', 'cancelled']
+export const URGENT_TYPES = ['request', 'accepted', 'declined', 'reconfirm', 'unavailable', 'reminder', 'started', 'late', 'cancelled', 'waiting', 'paused']
 
 const items = ref<AppNotification[]>([])
 const toasts = ref<AppNotification[]>([])

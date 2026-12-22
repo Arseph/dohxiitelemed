@@ -8,9 +8,16 @@ dayjs.extend(customParseFormat)
 export const LATE_MINUTES = 15
 export const MISSED_HOURS = 2
 
+// Inside the call: the requester is reminded after WAITING_NUDGE_MINUTES, the physician
+// may close it as "Requester didn't join" after NO_SHOW_MINUTES, and it closes so by
+// itself after NO_SHOW_AUTO_MINUTES (from the start, or the last Resume).
+export const WAITING_NUDGE_MINUTES = 5
+export const NO_SHOW_MINUTES = 10
+export const NO_SHOW_AUTO_MINUTES = 30
+
 const FORMATS = ['YYYY-MM-DD HH:mm:ss', 'YYYY-MM-DD HH:mm', 'YYYY-MM-DD H:mm:ss', 'YYYY-MM-DD H:mm']
 
-export type ConsultState = 'cancelled' | 'finished' | 'started' | 'busy' | 'missed' | 'late' | 'due' | 'upcoming'
+export type ConsultState = 'cancelled' | 'finished' | 'paused' | 'started' | 'busy' | 'missed' | 'late' | 'due' | 'upcoming'
 
 /**
  * Where an accepted teleconsultation stands, from one row of /api/teleconsultation.
@@ -36,6 +43,10 @@ export const useConsultState = () => {
       return 'cancelled'
     if (isFinished(item))
       return 'finished'
+
+    // The physician stepped away (Leave for now) and will Resume today
+    if (isStarted(item) && item.paused_at)
+      return 'paused'
     if (isStarted(item))
       return 'started'
 
@@ -59,7 +70,13 @@ export const useConsultState = () => {
   // Cancelled by nobody (the scheduler): it was missed, not cancelled by a person
   const wasMissed = (item: any) => isCancelled(item) && !item.cancelled_by
 
-  return { now, startsAt, deadline, stateOf, isCancelled, isFinished, isStarted, wasMissed }
+  // How a finished one ended, when it was not a held consultation (null: it was)
+  const endLabel = (item: any): string | null => ({
+    no_show: 'Requester didn\'t join',
+    interrupted: 'Interrupted',
+  } as Record<string, string>)[item?.outcome] ?? null
+
+  return { now, startsAt, deadline, stateOf, isCancelled, isFinished, isStarted, wasMissed, endLabel }
 }
 
 export const formatClock = (time?: string) => {

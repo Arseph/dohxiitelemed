@@ -20,7 +20,7 @@ Frontend only.
 - The **Version** link in the footer always opens it.
 
 ### Redesigned dialog
-- A header with the version's **headline**, version number, **release date** and a **Your version** badge.
+- A header with the version's **headline**, version number and a **Your version** badge.
 - **Desktop:** a timeline of versions on the left. **Phones:** a swipeable row of version chips, and the dialog fills the screen.
 - Changes are grouped into **New** (green), **Improved** (blue) and **Fixed** (amber), with counts, and fade in one after another. The fade is off for users who ask for reduced motion.
 - Works in dark mode; it uses the theme colours only.

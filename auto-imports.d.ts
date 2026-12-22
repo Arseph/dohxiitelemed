@@ -16,9 +16,12 @@ declare global {
   const FEEDBACK_REVIEWER_LEVELS: typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']
   const LATE_MINUTES: typeof import('./src/composables/useConsultState')['LATE_MINUTES']
   const MISSED_HOURS: typeof import('./src/composables/useConsultState')['MISSED_HOURS']
+  const NO_SHOW_AUTO_MINUTES: typeof import('./src/composables/useConsultState')['NO_SHOW_AUTO_MINUTES']
+  const NO_SHOW_MINUTES: typeof import('./src/composables/useConsultState')['NO_SHOW_MINUTES']
   const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
   const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
   const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
+  const WAITING_NUDGE_MINUTES: typeof import('./src/composables/useConsultState')['WAITING_NUDGE_MINUTES']
   const WEEKDAYS: typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const addDayOff: typeof import('./src/composables/usePhysicianSchedule')['addDayOff']
@@ -438,9 +441,12 @@ declare module 'vue' {
     readonly FEEDBACK_REVIEWER_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']>
     readonly LATE_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['LATE_MINUTES']>
     readonly MISSED_HOURS: UnwrapRef<typeof import('./src/composables/useConsultState')['MISSED_HOURS']>
+    readonly NO_SHOW_AUTO_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['NO_SHOW_AUTO_MINUTES']>
+    readonly NO_SHOW_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['NO_SHOW_MINUTES']>
     readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
     readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
     readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
+    readonly WAITING_NUDGE_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['WAITING_NUDGE_MINUTES']>
     readonly WEEKDAYS: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly addDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['addDayOff']>

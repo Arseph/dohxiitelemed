@@ -40,9 +40,6 @@ const groups = computed(() => {
     .map(g => ({ ...g, items: g.items.map(c => ({ text: c.text, order: order++ })) }))
 })
 
-const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-
 const userId = computed<number | null>(() => store.getters['auth/user']?.id ?? null)
 const isHidden = () => userId.value !== null && localStorage.getItem(hiddenKey(userId.value)) === version
 
@@ -107,7 +104,6 @@ defineExpose({ open })
         </div>
         <div class="whats-new__meta">
           <span class="whats-new__version">v{{ entry.version }}</span>
-          <span>{{ formatDate(entry.date) }}</span>
           <VChip
             v-if="entry.version === version"
             size="x-small"
@@ -164,15 +160,12 @@ defineExpose({ open })
               @click="activeVersion = e.version"
             >
               <span class="whats-new__dot" />
-              <span class="d-flex flex-column align-start">
-                <span class="whats-new__rail-version">
-                  v{{ e.version }}
-                  <span
-                    v-if="e.version === version"
-                    class="whats-new__rail-current"
-                  >current</span>
-                </span>
-                <span class="whats-new__rail-date">{{ formatDate(e.date) }}</span>
+              <span class="whats-new__rail-version">
+                v{{ e.version }}
+                <span
+                  v-if="e.version === version"
+                  class="whats-new__rail-current"
+                >current</span>
               </span>
             </button>
           </nav>
@@ -375,11 +368,6 @@ defineExpose({ open })
   font-size: 0.7rem;
   font-weight: 500;
   text-transform: uppercase;
-}
-
-.whats-new__rail-date {
-  color: rgba(var(--v-theme-on-surface), var(--v-disabled-opacity));
-  font-size: 0.75rem;
 }
 
 /* Changes */

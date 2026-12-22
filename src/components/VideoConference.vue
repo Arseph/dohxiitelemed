@@ -15,6 +15,8 @@ import WarningSnackbar from '@/components/snackbars/warning.vue'
 import SuccessSnackbar from '@/components/snackbars/success.vue'
 import ErrorSnackbar from '@/components/snackbars/errors.vue'
 import { cStatus } from '@/components/snackbars/cStatus'
+import LeaveCallDialog from '@/components/LeaveCallDialog.vue'
+import { NO_SHOW_MINUTES, WAITING_NUDGE_MINUTES } from '@/composables/useConsultState'
 
 const props = defineProps<{
   conid: string | number
@@ -183,6 +185,40 @@ let mediaRecorder: MediaRecorder
 let recordedChunks: Blob[] = []
 const callEnded = ref(false)
 
+// Shown on the closing screen instead of the thank-you text when the call closed
+// some other way (left for now, nobody joined, continued another day)
+const endNote = ref('')
+
+// --- Inside the call (see TeleconsultOutcomeService): the physician waits for the
+// requester, may close it as "Requester didn't join", or leave for now.
+const callInfo = ref<any>(null) // start-consult's answer: start_time, resumed_at, joined_at
+const remoteConnected = ref(false)
+const requesterJoined = ref(false)
+const isLeaveOpen = ref(false)
+const markingNoShow = ref(false)
+const confirmNoShow = ref(false)
+
+// Requester: the physician stepped away; the call reconnects when they resume
+const pausedNote = ref('')
+const clock = ref(Date.now()) // ticks with the call timer (startTimer)
+const leftAt = ref<number | null>(null) // when the requester, once joined, was last seen
+
+// The physician's side of a call with someone else (not one they booked themselves)
+const waitsForRequester = computed(() =>
+  isHost.value && Number(consult.value.Creator) !== Number(consult.value.RequestTo),
+)
+
+// Since the start (or Resume), or since they left if they had joined
+const waitedSeconds = computed(() => {
+  const start = callInfo.value?.resumed_at ?? callInfo.value?.start_time
+  const since = leftAt.value ?? (start ? new Date(String(start).replace(' ', 'T')).getTime() : clock.value)
+
+  return Math.max(0, Math.floor((clock.value - since) / 1000))
+})
+
+const showWaiting = computed(() => waitsForRequester.value && !!callInfo.value && !remoteConnected.value && !callEnded.value)
+const canMarkNoShow = computed(() => showWaiting.value && !requesterJoined.value && waitedSeconds.value >= NO_SHOW_MINUTES * 60)
+
 // The recording's audio track is a mix of both voices. A MediaRecorder records
 // only one audio track, so adding the local and remote tracks side by side would
 // keep just the host's mic. Each source can be swapped when its stream changes
@@ -288,7 +324,9 @@ const startTimer = () => {
   if (timerInterval)
     clearInterval(timerInterval)
 
+  clock.value = Date.now()
   timerInterval = window.setInterval(() => {
+    clock.value = Date.now()
     if (callStartTime.value) {
       const start = new Date(callStartTime.value).getTime()
       const now = Date.now()
@@ -392,6 +430,14 @@ onMounted(async () => {
     // Expected once the call is over — the other side drops its socket on the way out.
     if (isEnding)
       return
+
+    // The physician may have left on purpose (paused, or another day): ask why
+    if (!isHost.value) {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      explainDisconnect()
+
+      return
+    }
     errorMessage.value = 'User Disconnected'
     isError.value = true
   })
@@ -406,8 +452,6 @@ onMounted(async () => {
     warningMessage.value = 'The other participant ended the call.'
     isWarning.value = true
     teardownPeerConnection()
-    if (remoteVideo.value)
-      remoteVideo.value.srcObject = null
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     stopRecordingThenPrompt()
   })
@@ -443,6 +487,10 @@ function createPeerConnection() {
   peerConnection.ontrack = event => {
     if (remoteVideo.value)
       remoteVideo.value.srcObject = event.streams[0]
+    remoteConnected.value = true
+    requesterJoined.value = true
+    leftAt.value = null
+    pausedNote.value = ''
 
     // Fires once per track; the audio one is what the recording needs.
     if (event.track.kind === 'audio')
@@ -481,6 +529,13 @@ function teardownPeerConnection() {
     // already closed — nothing to do
   }
   peerConnection = null
+
+  // Not their last frame, frozen, as if they were still there
+  if (remoteVideo.value)
+    remoteVideo.value.srcObject = null
+  if (remoteConnected.value)
+    leftAt.value = Date.now()
+  remoteConnected.value = false
 }
 
 /**
@@ -592,6 +647,13 @@ async function startCall() {
 
     // ✅ store meeting id
     activeMeetingId.value = response.data.id
+    callInfo.value = data
+    if (data.joined_at && !remoteConnected.value) {
+      // They were here before (this side reloaded or resumed): wait from now
+      requesterJoined.value = true
+      leftAt.value = Date.now()
+    }
+    pausedNote.value = ''
 
     // ✅ Calculate call duration (in seconds)
     const dateMeeting = data.date_meeting
@@ -778,6 +840,87 @@ const finishCall = () => {
     socket.disconnect()
 }
 
+// Leave the room without ending the call through the API (the server already
+// knows why), and say so on the closing screen. Any recording is dropped.
+const leaveRoom = (note: string) => {
+  isEnding = true
+  endNote.value = note
+  isRecording.value = false
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.onstop = null
+    mediaRecorder.stop()
+  }
+  finishCall()
+}
+
+// Physician: Leave for now / Continue another day went through
+const onLeft = (message: string) => {
+  leaveRoom(message)
+}
+
+// Physician: the requester never came
+const markNoShow = async () => {
+  if (markingNoShow.value)
+    return
+
+  // First click asks (in the banner), the second closes it
+  if (!confirmNoShow.value) {
+    confirmNoShow.value = true
+
+    return
+  }
+
+  markingNoShow.value = true
+  try {
+    const { data } = await axiosIns.post(`/api/teleconsultation/${props.conid}/no-show`)
+
+    leaveRoom(data?.message ?? 'Closed: the requester did not join.')
+  }
+  catch (error: any) {
+    errorMessage.value = error?.response?.data?.message ?? 'Something went wrong. Please try again.'
+    isError.value = true
+  }
+  finally {
+    markingNoShow.value = false
+  }
+}
+
+// Requester: the physician dropped out. Left on purpose (paused, or moved to
+// another day), the call was closed, or just a lost connection.
+const explainDisconnect = async () => {
+  try {
+    const { data } = await axiosIns.get('/api/enter-consult', { params: { consult_id: props.conid } })
+
+    if (data.paused_at) {
+      pausedNote.value = `The physician stepped away: ${data.pause_reason}. Stay on this page and the call reconnects when they resume, or close it. You will be notified either way.`
+
+      return
+    }
+    if (Number(data.is_finished)) {
+      leaveRoom('The teleconsultation has ended.')
+
+      return
+    }
+  }
+  catch (error: any) {
+    const status = error?.response?.status
+
+    // On hold again (another day) is a 404; cancelled a 409
+    if (status === 404) {
+      leaveRoom('The physician had to leave and will confirm a new time. You will be notified. What was written in the forms is kept.')
+
+      return
+    }
+    if (status === 409) {
+      leaveRoom(error.response.data?.message ?? 'This teleconsultation is no longer available.')
+
+      return
+    }
+  }
+  errorMessage.value = 'User Disconnected'
+  isError.value = true
+}
+
 // Stop recording, then ask whether to upload it. Without a recording there is
 // nothing to ask, so the call just ends.
 const stopRecordingThenPrompt = () => {
@@ -804,6 +947,13 @@ const stopRecordingThenPrompt = () => {
 const stopCall = async () => {
   if (isEnding)
     return
+
+  // Paused: leave the page only. Ending it here would stop the physician resuming.
+  if (pausedNote.value) {
+    leaveRoom('You left while the physician is away. You will be notified when they are back, and can join again from Home.')
+
+    return
+  }
   if (!confirm('⚠️ Are you sure you want to stop the call?'))
     return
 
@@ -963,6 +1113,56 @@ const closeTab = () => {
           {{ isRecording ? 'Recording' : 'This consultation is being recorded' }}
         </div>
 
+        <!-- Physician waiting for the requester; requester told the physician stepped away -->
+        <VCard
+          v-if="showWaiting || pausedNote"
+          class="call-banner pa-3"
+          variant="elevated"
+          @click.stop
+        >
+          <template v-if="pausedNote">
+            <div class="d-flex align-center gap-2">
+              <VIcon
+                icon="tabler-player-pause"
+                color="warning"
+              />
+              <span class="text-body-2">{{ pausedNote }}</span>
+            </div>
+          </template>
+          <template v-else>
+            <div class="d-flex align-center gap-2">
+              <VIcon
+                icon="tabler-hourglass"
+                color="warning"
+              />
+              <span class="text-body-1 font-weight-medium">
+                {{ requesterJoined ? 'Waiting for the requester to come back' : 'Waiting for the requester' }}
+                · {{ formatTime(waitedSeconds) }}
+              </span>
+            </div>
+            <div
+              v-if="!requesterJoined"
+              class="text-caption text-medium-emphasis mt-1"
+            >
+              {{ canMarkNoShow
+                ? 'You can close it now. Your notes can still be written afterwards.'
+                : `They are reminded at ${WAITING_NUDGE_MINUTES} minutes. You can close it as not joined at ${NO_SHOW_MINUTES}.` }}
+            </div>
+            <VBtn
+              v-if="canMarkNoShow"
+              size="small"
+              variant="tonal"
+              prepend-icon="tabler-user-x"
+              class="mt-2"
+              :color="confirmNoShow ? 'error' : 'warning'"
+              :loading="markingNoShow"
+              @click="markNoShow"
+            >
+              {{ confirmNoShow ? 'Close it: the requester is asked to request again' : 'Requester didn\'t join' }}
+            </VBtn>
+          </template>
+        </VCard>
+
         <Transition name="fade">
           <div
             v-if="controlsVisible"
@@ -1073,6 +1273,17 @@ const closeTab = () => {
               color="secondary"
               :size="controlSize"
               @click="toggleFullscreen"
+            />
+            <!-- Physician: step away (back today) or continue another day -->
+            <VBtn
+              v-if="isHost"
+              variant="tonal"
+              icon="tabler-player-pause"
+              color="warning"
+              :size="controlSize"
+              title="Leave for now"
+              aria-label="Leave for now"
+              @click="isLeaveOpen = true"
             />
             <VBtn
               variant="tonal"
@@ -1198,9 +1409,18 @@ const closeTab = () => {
     <VContainer>
       <div class="hero-text-box text-center px-6">
         <h1 class="hero-title mb-4">
-          THANK YOU!
+          {{ endNote ? 'You\'re out of the call' : 'THANK YOU!' }}
         </h1>
-        <h6 class="mb-6 text-h5">
+        <h6
+          v-if="endNote"
+          class="mb-6 text-h5"
+        >
+          {{ endNote }}
+        </h6>
+        <h6
+          v-else
+          class="mb-6 text-h5"
+        >
           ✅ Your call has ended. All data has been safely stored with strict
           security measures to protect your privacy.
         </h6>
@@ -1286,6 +1506,11 @@ const closeTab = () => {
       </VCardText>
     </VCard>
   </VDialog>
+  <LeaveCallDialog
+    v-model="isLeaveOpen"
+    :consult-id="Number(props.conid)"
+    @done="onLeft"
+  />
   <!-- Upload Prompt Dialog -->
   <VDialog
     v-model="isUploadPromptDialog"
@@ -1546,6 +1771,19 @@ html:fullscreen .remote-video {
   font-weight: 600;
   border-radius: 8px;
   z-index: 10;
+}
+
+.call-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 2rem));
+  z-index: 11;
+}
+
+.call-stage--compact .call-banner {
+  top: calc(5.5rem + env(safe-area-inset-top));
 }
 
 .rec-notice {

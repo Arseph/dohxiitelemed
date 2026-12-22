@@ -7,7 +7,7 @@ Sprint task: **TELEMED: Real-Time Notifications, Physician Scheduling on Request
 | | Frontend (`dohxiitelemed`) | Backend (`telemed-backend`) |
 |---|---|---|
 | Branch | `ced-forms` | `ced-formsback` |
-| Commits | `52f1187` (medical history), `2f3cbc0` (chime), "Teleconsultations that can't start" (section 6) | `e6d98dd` (medical history), "Teleconsultations that can't start" (section 6) |
+| Commits | `52f1187` (medical history), `2f3cbc0` (chime), "Teleconsultations that can't start" (section 6), "Inside the call" (section 7) | `e6d98dd` (medical history), "Teleconsultations that can't start" (section 6), "Inside the call" (section 7) |
 | Version | 1.8.2 in the changelog | n/a |
 
 ---
@@ -222,3 +222,140 @@ Run on 2026-12-21:
 - **92 automated checks**, all passed, in a rolled-back transaction. They covered late, busy and overrun, missed, history left alone, the silent window, cancel by each side, withdraw, the 403/404/409 cases, the freed slot, start/enter, start permissions, the today list, re-confirm resets, day offs, the auto-close of calls never ended, re-confirmation expiry, and withdrawing requests (all three added after the live run).
 - **A live 8-step run** with test accounts and real notifications, all as expected. Its rows were deleted afterwards.
 - An independent code review. Its six findings were fixed before the live run.
+
+---
+
+## 7. Inside the call: the requester never joins, or the doctor has to leave
+
+Also part of this sprint's scheduling task. Section 6 covers teleconsultations that never start; this covers the ones that start but don't run their course. Before this, a doctor who had to leave mid-call could only End it (as if it had taken place) or close the tab, and a doctor whose requester never came had no way to close it except End.
+
+### What changed for users
+
+**The requester doesn't join**
+- While the doctor is in the call alone, the call page shows **"Waiting for the requester · 00:04:12"**.
+- **5 minutes** after the doctor starts, the requester gets **"The physician is waiting for you"** (chime). It says when the call closes if they don't join.
+- After **10 minutes**, the doctor gets a **Requester didn't join** button on the call page. A second click confirms it. The teleconsultation closes as **not joined**:
+  - The requester gets **"Teleconsultation closed: you did not join"** (chime). My Requests shows **Not joined** with *"The requester did not join the teleconsultation. Please request another time."* and **Request again**.
+  - The doctor can **still write notes** in its forms, from the patient's profile (Teleconsultations tab). The requester's forms are read-only.
+  - Start shows **Requester didn't join**; Join shows **Closed · you did not join**, with a link to My Requests.
+- After **30 minutes** it closes the same way by itself. The doctor is told too (no chime), and reminded they can still write notes.
+- If the requester joined and then dropped, the page shows **"Waiting for the requester to come back"**, timed from when they left, and offers no button: it isn't a no-show.
+
+**The doctor has to leave**
+- The call page has a new **Leave for now** button (amber pause icon), for the doctor only. Quick reasons: **Medical emergency** (preselected), *Called to another patient*, *Connection or power problem*, or Other.
+- Two choices:
+  - **Later today** (default). The call is **paused**. The requester gets **"Physician stepped away"** with the reason (chime). If their call page is open, it shows the reason and **reconnects by itself** when the doctor comes back.
+    - Start shows **Paused · Resume today, or it closes** and a **Resume** button. Join shows **Physician stepped away**, with Join disabled.
+    - On Resume, the requester gets **"The physician is back"** (chime).
+    - A paused call doesn't count as the doctor being in another consultation, so their next one isn't held up by it.
+    - While it is paused, End on the requester's page only leaves the page; it doesn't finish the teleconsultation.
+    - If it isn't resumed **by the end of that day**, it closes as **interrupted**. Both sides are told (no chime), and the requester can Request again.
+  - **Another day.** The teleconsultation goes back to the doctor's **Pending** requests as a re-confirmation, the same way "Can't start → Move it to another time" does. The requester gets **"Teleconsultation to continue another day"**. **What was written in its forms is kept**, because it stays the same teleconsultation. The 24-hour re-confirmation expiry and the requester's Withdraw apply as usual.
+
+**Dashboard**
+- **Finished** counts only teleconsultations that took place. Ones nobody joined or that were interrupted are shown under it as *"Not counted: 2 not joined, 1 interrupted"*.
+
+### How it works
+
+**Data: new nullable columns on `teleconsults`** (migration `2026_12_22_120000_add_call_outcomes_to_teleconsults`)
+
+| Column | Meaning |
+|---|---|
+| `outcome` | How it ended: `completed` (End), `no_show`, `interrupted`, `missed`, `cancelled` or `auto_closed`. Null on rows from before this column. |
+| `joined_at` | The requester entered the call (`start-consult` called by anyone but the doctor, after the start). |
+| `waiting_notified_at` | The "physician is waiting for you" reminder went out (sent once; reset on Resume if still nobody joined). |
+| `paused_at`, `pause_reason` | The doctor left for now. |
+| `resumed_at` | The doctor came back. "In another consultation", "never ended" and the no-show clock count from here instead of `start_time`. |
+
+The migration marks every call already started as joined, so no call in progress at deploy time is closed as a no-show.
+
+**`TeleconsultOutcomeService`**
+- `leave()`: doctor only (403 for the requester, 404 for anyone else), started, not finished, cancelled or on hold (409). Either sets `paused_at`, or resets the start (`is_started`, `start_time`, `joined_at`, the pause and all notice markers), sets `on_hold` and turns the request back to Pending with *"Physician had to leave the call: …"*.
+- `resume()`: called by `start-consult` when the doctor reopens a paused call.
+- `markNoShow()`: doctor only, started, nobody joined, and 10+ minutes since the start or the last Resume (409 says until when). Sets `is_finished`, `finish_time` and `outcome = no_show`, and declines the request with the remark.
+- `nudgeWaiting()`, `closeNoShows()`: the 5-minute reminder and the 30-minute close. They skip paused calls and ones the doctor booked for themselves (no one else to wait for).
+- `closePaused()`: paused before today and not resumed. Sets `outcome = interrupted` and `finish_time = paused_at`, and declines the request.
+- `callInProgress()` and `closeAbandoned()` skip paused calls and count from `resumed_at` when set.
+- The existing paths now record `outcome`: End → `completed`, missed → `missed`, cancel and re-confirmation expiry → `cancelled`, never ended → `auto_closed`.
+- `Teleconsult::accessFor()`: the doctor's forms stay editable when `outcome` is `no_show` (`NOTES_AFTER`). Everything else finished stays read-only.
+- `followUpFor($userId)`: all of the follow-ups for one user, on either side, for Home loads. One query, and nothing more when they have nothing open.
+- `stopConsult` returns **409** `{ paused: true }` to the requester while the call is paused.
+- `stopConsult` doesn't turn a no-show or interrupted call into `completed` (End from a stale call page).
+
+**When it runs**: the same as section 6. The scheduler's `teleconsult:follow-up` and every Home load now also run `closeNoShows`, `nudgeWaiting` and `closePaused`.
+
+**API**
+
+| Endpoint | Change |
+|---|---|
+| `POST /api/teleconsultation/{id}/leave` (new) | Body: `reason` (required, max 200) and `continue_later` (boolean). Returns `outcome`: `paused` or `on_hold`. |
+| `POST /api/teleconsultation/{id}/no-show` (new) | No body. Returns `outcome: no_show`. |
+| `GET /api/start-consult` | For the doctor: resumes a paused call. For anyone else: records `joined_at`; **409** `{ paused: true }` while paused; **409** `{ finished: true }` after a no-show or interruption. |
+| `GET /api/teleconsultation` | Smaller and faster (see below). `facilities` carry only `id` and `facilityname`; `patients` only `id` and names. Removed, because nothing read them: `data_up`, `pastmeetings`, `search_past`, `labreq`, `imaging`, `docorder`, `doc_type`. |
+| `GET /api/dashboard/stats` | `finished` counts only `completed`, `auto_closed` and older (null) outcomes. Adds `no_show` and `interrupted`. |
+
+**Home loads faster**
+
+Home refetches on every notification and every return to the tab. Measured on the dev database for `testdoctor`:
+
+| | Before | After |
+|---|---|---|
+| Response | 1,097 KB | 94 KB |
+| Queries | 31 | 10 |
+| SQL time | 436 ms | 192 ms |
+
+It also no longer sends every patient's full record to every signed-in user.
+
+**Notification types**
+- `waiting` (new): amber, chime. "The physician is waiting for you".
+- `paused` (new): amber, chime. "Physician stepped away".
+- `started` is also sent on Resume ("The physician is back"); `reconfirm` for "Continue another day"; `cancelled` for a no-show; `finished` for the automatic closes.
+
+**Frontend**
+- `useConsultState()` adds the `paused` state, `endLabel()` for no-show and interrupted, and the 5/10/30-minute constants.
+- `LeaveCallDialog.vue` (new): the Leave for now dialog.
+- `VideoConference.vue`:
+  - the doctor's waiting banner and the Requester didn't join button;
+  - the Leave for now button;
+  - on the requester's side, when the doctor drops out, it asks the server why: paused shows the reason and keeps the page in the room, another day or closed ends the page with an explanation, anything else is still "User Disconnected".
+- `Start.vue`, `Join.vue`, `RequestPal.vue`: the paused, not joined and interrupted states.
+- `Dashboard.vue`: the note under Finished.
+
+### Changed files
+
+| Repo | Files |
+|---|---|
+| Frontend | `src/components/LeaveCallDialog.vue` (new), `src/components/VideoConference.vue`, `src/composables/useConsultState.ts`, `src/composables/useNotifications.ts`, `src/components/home/Start.vue`, `src/components/home/Join.vue`, `src/components/home/RequestPal.vue`, `src/views/pages/dashboard/Dashboard.vue`, `src/changelog.ts` |
+| Backend | `database/migrations/2026_12_22_120000_add_call_outcomes_to_teleconsults.php` (new), `app/Services/TeleconsultOutcomeService.php`, `app/Services/RequestOutcomeService.php`, `app/Models/Teleconsult.php`, `app/Http/Controllers/Tele/TeleController.php`, `app/Http/Controllers/Tele/DashboardController.php`, `app/Console/Commands/FollowUpTeleconsults.php`, `routes/api.php` |
+
+### Deploying
+
+1. Run **only this migration**, after the three in section 6:
+   ```
+   php artisan migrate --path=database/migrations/2026_12_22_120000_add_call_outcomes_to_teleconsults.php
+   ```
+2. Frontend: `pnpm run build`. No signaling-server change is needed.
+
+> Already run on the shared dev database (`telemed_db_dev`): it added the columns and marked all 95 started calls as joined. A follow-up run afterwards changed nothing.
+
+### Testing
+
+Use two browsers: the doctor (`testdoctor`) and the requester (`testrhu`).
+
+1. **No-show, by the doctor:** start a consult and don't join as the requester. At 5 minutes the requester gets "The physician is waiting for you". At 10 minutes click **Requester didn't join** twice. My Requests shows Not joined with Request again, and the doctor can still edit the forms from the patient's profile.
+2. **No-show, automatic:** on a test database, set a started, not-joined consult's `start_time` back 31 minutes and run `php artisan teleconsult:follow-up`.
+3. **Leave for now:** in a call with both sides, the doctor clicks **Leave for now → Later today**. The requester's page shows the reason. The doctor clicks **Resume** under Start: the requester gets "The physician is back" and the call reconnects.
+4. **Never resumed:** on a test database, set a paused consult's `paused_at` to yesterday and run `php artisan teleconsult:follow-up`. Both sides are told, and it shows Interrupted.
+5. **Another day:** in a call, **Leave for now → Another day**. The requester's page ends with an explanation, and the doctor's Pending tab shows it. Accept it at a new time, start it, and the forms still have what was written.
+6. **Dashboard:** after 1 and 4, Finished doesn't count them, and the note under it does.
+
+Run on 2026-12-22:
+- **50 browser checks**, all passed: two Chrome windows in one call, with the real call page, signaling server and video, and a mocked API. They covered no-show, pause and resume, the requester dropping and rejoining, another day, and End while paused.
+- **171 automated checks**, all passed, in a rolled-back transaction: the 92 from section 6 plus 79 for this section. They covered:
+  - outcomes on every path and join tracking;
+  - the 5-minute reminder (once, not for self-booked or joined calls);
+  - the no-show button's 10-minute rule and its 403/404/409 cases, and the 30-minute auto close (not for paused, self-booked or too-recent calls);
+  - notes after a no-show;
+  - pause, Resume (busy again, reminder and no-show clock reset), resumed calls not closed as never ended, and interrupted at the end of the day;
+  - continue another day and re-confirming it at a new time;
+  - both endpoints and the dashboard counts.

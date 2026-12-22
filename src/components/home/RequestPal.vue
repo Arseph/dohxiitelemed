@@ -161,6 +161,9 @@ const isReconfirm = (item: any) => item.status === 'Pending' && !!item.meet_id
 // Accepted first, then cancelled or missed: the request keeps its teleconsult's id
 const isCancelledAfterAccept = (item: any) => item.status === 'Declined' && !!item.meet_id
 
+// Started, then closed without a full consultation (TeleconsultOutcomeService remarks)
+const closedAs = (item: any, remark: string) => item.status === 'Declined' && String(item.remarks ?? '').startsWith(remark)
+
 const isWithdrawn = (item: any) => item.status === 'Declined' && String(item.remarks ?? '').startsWith('Withdrawn by the requester')
 
 const resolveStatusVariant = (item: any) => {
@@ -173,6 +176,10 @@ const resolveStatusVariant = (item: any) => {
     return { color: 'warning', text: 'Pending' }
   else if (isWithdrawn(item))
     return { color: 'secondary', text: 'Withdrawn' }
+  else if (closedAs(item, 'The requester did not join'))
+    return { color: 'secondary', text: 'Not joined' }
+  else if (closedAs(item, 'The physician left the teleconsultation'))
+    return { color: 'secondary', text: 'Interrupted' }
   else if (isCancelledAfterAccept(item))
     return { color: 'error', text: 'Cancelled' }
   else if (status === 'Declined')
