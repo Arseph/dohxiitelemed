@@ -33,7 +33,8 @@ const UNKNOWN_EDITOR = 'Other user'
 
 export interface FormSyncSocket {
   socket: any
-  roomId: any
+  /** Sends to the other side, after the connection is back if it is down now. */
+  send: (event: string, payload?: unknown) => void
 }
 
 /**
@@ -128,8 +129,7 @@ export function useFormSync(options: UseFormSyncOptions) {
 
   /** Tell the other side to refetch. Call after a successful save. */
   function notifySaved() {
-    conn?.socket?.emit('form-saved', {
-      roomId: conn.roomId,
+    conn?.send('form-saved', {
       form,
       by: nameOf(),
     })
@@ -137,8 +137,7 @@ export function useFormSync(options: UseFormSyncOptions) {
 
   /** Announce entering / leaving edit mode. */
   function setEditing(editing: boolean) {
-    conn?.socket?.emit('form-editing', {
-      roomId: conn.roomId,
+    conn?.send('form-editing', {
       form,
       by: nameOf(),
       editing,

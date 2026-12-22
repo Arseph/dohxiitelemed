@@ -31,11 +31,11 @@ declare module 'vue' {
     AppTextField: typeof import('./src/@core/components/app-form-elements/AppTextField.vue')['default']
     BuyNow: typeof import('./src/@core/components/BuyNow.vue')['default']
     Calendar: typeof import('./src/components/Calendar.vue')['default']
+    CancelConsultDialog: typeof import('./src/components/home/CancelConsultDialog.vue')['default']
     CardAddEditDialog: typeof import('./src/components/dialogs/CardAddEditDialog.vue')['default']
     CardStatisticsHorizontal: typeof import('./src/@core/components/cards/CardStatisticsHorizontal.vue')['default']
     CardStatisticsVertical: typeof import('./src/@core/components/cards/CardStatisticsVertical.vue')['default']
     CardStatisticsVerticalSimple: typeof import('./src/@core/components/CardStatisticsVerticalSimple.vue')['default']
-    Confirmation: typeof import('./src/components/snackbars/confirmation.vue')['default']
     ConfirmDialog: typeof import('./src/components/dialogs/ConfirmDialog.vue')['default']
     CreateAppDialog: typeof import('./src/components/dialogs/CreateAppDialog.vue')['default']
     CustomCheckboxes: typeof import('./src/@core/components/app-form-elements/CustomCheckboxes.vue')['default']
@@ -58,6 +58,7 @@ declare module 'vue' {
     Form5: typeof import('./src/components/forms/form5.vue')['default']
     I18n: typeof import('./src/@core/components/I18n.vue')['default']
     Join: typeof import('./src/components/home/Join.vue')['default']
+    LeaveCallDialog: typeof import('./src/components/LeaveCallDialog.vue')['default']
     Loading: typeof import('./src/components/snackbars/loading.vue')['default']
     MoreBtn: typeof import('./src/@core/components/MoreBtn.vue')['default']
     Notifications: typeof import('./src/@core/components/Notifications.vue')['default']
@@ -90,5 +91,6 @@ declare module 'vue' {
     VideoConference: typeof import('./src/components/VideoConference.vue')['default']
     VueApexCharts: typeof import('vue3-apexcharts')['default']
     Warning: typeof import('./src/components/snackbars/warning.vue')['default']
+    WhatsNewDialog: typeof import('./src/components/WhatsNewDialog.vue')['default']
   }
 }

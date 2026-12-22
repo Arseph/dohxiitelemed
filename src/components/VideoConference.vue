@@ -138,7 +138,6 @@ const cameras = ref<MediaDeviceInfo[]>([])
 const microphones = ref<MediaDeviceInfo[]>([])
 const videoEnabled = ref(true)
 const audioEnabled = ref(true)
-const roomId = props.conid
 const consult = ref<ConsultData>({})
 let socket: Socket
 
@@ -169,9 +168,10 @@ const remoteRecording = ref(false) // the host is recording — show the joiner 
 // edits over the same room as the call. Deliberately a plain object, not reactive —
 // the forms mount when the drawer opens, which is after onMounted has set `socket`,
 // and wrapping a Socket in a reactive proxy breaks its internals.
-const formSyncCtx: { socket: Socket | null; roomId: string | number } = {
-  socket: null,
-  roomId,
+const formSyncCtx = {
+  socket: null as Socket | null,
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define
+  send: (event: string, payload?: unknown) => sendToRoom(event, payload),
 }
 
 provide('formSync', formSyncCtx)
@@ -265,25 +265,83 @@ let isEnding = false
 // The other participant ended the call and already told the API.
 let endedRemotely = false
 
-const config: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    {
-      // NOTE: keep this as the raw IP, not telemed.doh12.com — that domain is
-      // Cloudflare-proxied and Cloudflare's standard proxy doesn't relay raw
-      // TURN (UDP/TCP 3478) traffic, only HTTP(S)/WS.
-      urls: 'turn:180.193.207.212:3478',
-      username: 'telemed',
-      credential: 'telemed2026secret',
-    },
+// The STUN/TURN servers and their login come from the API with the call pass (joinRoom)
+const config: RTCConfiguration = {}
 
-    // TURNS disabled — no valid SSL cert for IP
-    // {
-    //   urls: 'turns:telemed-dev.dohsox.com:5349',
-    //   username: 'telemed',
-    //   credential: 'telemed2026secret',
-    // },
-  ],
+// Only the consult's two participants get a pass, and the signaling server lets
+// nobody into the call without one.
+const roomState = ref<'connecting' | 'joined' | 'refused'>('connecting')
+let callToken = ''
+
+// The signaling server drops messages from outside the room, so after a lost
+// connection they wait here until this side is back in it.
+let outbox: [event: string, payload: unknown][] = []
+
+const sendToRoom = (event: string, payload?: unknown) => {
+  if (roomState.value === 'joined')
+    socket.emit(event, payload)
+  else
+    outbox.push([event, payload])
+}
+
+let joinRetries = 0
+
+const joinRoom = async () => {
+  roomState.value = 'connecting'
+  try {
+    const { data } = await axiosIns.get(`/api/teleconsultation/${props.conid}/call-access`)
+
+    callToken = data.token
+    config.iceServers = data.ice_servers
+  }
+  catch (error) {
+    // Reconnecting while the API is unreachable: the last pass may still be valid
+    console.error('No call pass', error)
+  }
+
+  try {
+    const { ok } = await socket.timeout(8000).emitWithAck('join', { token: callToken })
+
+    roomState.value = ok ? 'joined' : 'refused'
+  }
+  catch {
+    roomState.value = 'refused'
+  }
+
+  if (roomState.value === 'joined') {
+    joinRetries = 0
+
+    const waiting = outbox
+
+    outbox = []
+    waiting.forEach(([event, payload]) => socket.emit(event, payload))
+  }
+  else if (!isStartDialog.value && (!isEnding || outbox.length) && socket.connected && joinRetries < 5) {
+    // Back online in mid-call (or with "end-call" still to send), but the API or the
+    // join didn't answer: try again
+    joinRetries++
+    setTimeout(() => {
+      if (roomState.value === 'refused' && socket.connected)
+        joinRoom()
+    }, 3000)
+  }
+}
+
+/** Waits until this side is in the call's room; false (with a message) if it can't be. */
+const enterRoom = async () => {
+  if (roomState.value === 'refused' && socket?.connected)
+    joinRoom()
+
+  await until(roomState).not.toBe('connecting', { timeout: 10000 })
+  if (roomState.value === 'joined')
+    return true
+
+  errorMessage.value = roomState.value === 'refused'
+    ? 'You could not be let into this call. Reload the page and try again.'
+    : 'Can\'t reach the call server. Check your connection and try again.'
+  isError.value = true
+
+  return false
 }
 
 const isFullscreen = ref(false)
@@ -372,12 +430,18 @@ onMounted(async () => {
 
   formSyncCtx.socket = socket
 
-  socket.on('connect', () => {
-    socket.emit('join', roomId)
+  socket.on('connect', joinRoom)
+  socket.on('disconnect', () => {
+    roomState.value = 'connecting'
   })
 
   // ✅ 2. Setup socket listeners
   socket.on('offer', async (offer: RTCSessionDescriptionInit) => {
+    // Still on the preview screen: don't send this camera and mic until they press
+    // Enter, which makes the offer from this side.
+    if (isStartDialog.value)
+      return
+
     // ensure… rebuilds if the previous connection was closed, and attaches our own
     // camera/mic — without that the answering side sends nothing back.
     const pc = ensurePeerConnection()
@@ -388,7 +452,7 @@ onMounted(async () => {
 
     await pc.setLocalDescription(answer)
 
-    socket.emit('answer', { roomId, answer })
+    sendToRoom('answer', { answer })
 
     // The other side just entered — tell them whether this call is being recorded.
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
@@ -480,7 +544,7 @@ function createPeerConnection() {
   // send ICE candidates to signaling
   peerConnection.onicecandidate = event => {
     if (event.candidate)
-      socket.emit('ice-candidate', { roomId, candidate: event.candidate })
+      sendToRoom('ice-candidate', { candidate: event.candidate })
   }
 
   // remote stream
@@ -631,8 +695,16 @@ const restartStream = async () => {
 
 const activeMeetingId = ref<number | null>(null)
 
+const isEntering = ref(false)
+
 async function startCall() {
+  if (isEntering.value)
+    return
+  isEntering.value = true
   try {
+    if (!(await enterRoom()))
+      return
+
     const response = await axiosIns.get('/api/start-consult', {
       params: { consult_id: props.conid },
     })
@@ -692,7 +764,7 @@ async function startCall() {
 
     await pc.setLocalDescription(offer)
 
-    socket.emit('offer', { roomId, offer })
+    sendToRoom('offer', { offer })
     isStartDialog.value = false
 
     // Only the host records, and only when they switched it on.
@@ -704,9 +776,12 @@ async function startCall() {
   }
   catch (error: any) {
     console.error(error)
-    // Put on hold (404), or cancelled / missed (409) after the page was opened
-    if ([404, 409].includes(error?.response?.status))
+    // Not theirs (403), put on hold (404), or cancelled / missed (409) after the page was opened
+    if ([403, 404, 409].includes(error?.response?.status))
       alert(error.response.data?.message || 'This teleconsultation is not available.')
+  }
+  finally {
+    isEntering.value = false
   }
 }
 
@@ -819,7 +894,7 @@ const startRecording = () => {
 // Host only: tell the other side whether this call is being recorded.
 const announceRecording = () => {
   if (isHost.value && socket)
-    socket.emit('recording-state', { roomId, recording: isRecording.value })
+    sendToRoom('recording-state', { recording: isRecording.value })
 }
 
 const isProcessingVideo = ref(false)
@@ -836,7 +911,13 @@ const finishCall = () => {
   if (localStream)
     localStream.getTracks().forEach(t => t.stop())
   stopAudioMix()
-  if (socket)
+  if (!socket)
+    return
+
+  // Ended during a lost connection: let "end-call" go out first, if it comes back
+  if (outbox.length)
+    until(roomState).toBe('joined', { timeout: 20000 }).finally(() => socket.disconnect())
+  else
     socket.disconnect()
 }
 
@@ -944,6 +1025,15 @@ const stopRecordingThenPrompt = () => {
   mediaRecorder.stop()
 }
 
+let endAnnounced = false
+
+const announceEnd = () => {
+  if (endAnnounced)
+    return
+  endAnnounced = true
+  sendToRoom('end-call')
+}
+
 const stopCall = async () => {
   if (isEnding)
     return
@@ -958,8 +1048,31 @@ const stopCall = async () => {
     return
 
   isEnding = true
-  socket?.emit('end-call', { roomId })
+
+  // Offline: only once the server has it (finishOnServer), so that the other side
+  // doesn't leave a consult that never got finished
+  if (roomState.value === 'joined')
+    announceEnd()
   stopRecordingThenPrompt()
+}
+
+// Marks the consult finished. Offline: keeps trying for half a minute.
+const finishOnServer = async (body: FormData | { consult_id: number }) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await axiosIns.post('/api/stop-consult', body)
+      announceEnd()
+
+      return
+    }
+    catch (error: any) {
+      if (error?.response)
+        announceEnd()
+      if (error?.response || attempt === 10)
+        throw error
+      await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
 }
 
 // Step 2b: user chose to skip upload
@@ -976,12 +1089,16 @@ const endCallWithoutUpload = async () => {
   isProcessingVideo.value = true
 
   try {
-    await axiosIns.post('/api/stop-consult', { consult_id: Number(props.conid) })
+    await finishOnServer({ consult_id: Number(props.conid) })
   }
   catch (error) {
     const err = error as { response?: { data?: unknown } }
 
     console.error(err.response?.data || error)
+    if (!err.response) {
+      errorMessage.value = 'Can\'t reach the server, so the end of this call wasn\'t saved. Once you are back online, open it again and press End, or it closes by itself later.'
+      isError.value = true
+    }
   }
   finally {
     isProcessingVideo.value = false
@@ -1007,7 +1124,7 @@ const endCallWithUpload = async () => {
   formData.append('video', pendingBlob, 'video-conference.webm')
 
   try {
-    await axiosIns.post('/api/stop-consult', formData)
+    await finishOnServer(formData)
     successMessage.value = 'Recording uploaded successfully.'
     isSuccess.value = true
   }
@@ -1500,7 +1617,10 @@ const closeTab = () => {
         >
           {{ audioEnabled ? "Mute Mic" : "Unmute Mic" }}
         </VBtn>
-        <VBtn @click="startCall">
+        <VBtn
+          :loading="isEntering"
+          @click="startCall"
+        >
           Enter Teleconsultation
         </VBtn>
       </VCardText>

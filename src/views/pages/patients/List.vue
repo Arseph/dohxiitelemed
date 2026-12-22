@@ -27,11 +27,16 @@ interface PatientRow {
 const { isError, errorMessage, isSuccess, successMessage } = cStatus()
 const { xs, smAndDown } = useDisplay()
 
-const patients = ref<PatientRow[]>([])
+const patients = ref<PatientRow[]>([]) // this page of the list; the server searches, sorts and pages
+const total = ref(0)
+const page = ref(1)
+const perPage = ref(10)
+const sortBy = ref<{ key: string; order?: 'asc' | 'desc' }[]>([])
 const isLoading = ref(false)
 const hasLoaded = ref(false)
 const loadError = ref(false)
 const search = ref('')
+const searchTerm = refDebounced(computed(() => search.value?.trim() ?? ''), 300)
 const showAddDialog = ref(false)
 const selectedPatient = ref<PatientRow | null>(null)
 const showProfileDialog = ref(false)
@@ -79,91 +84,99 @@ const toRow = (p: any): PatientRow => {
   }
 }
 
+// Phones get cards instead of a five-column table, and "Show more" adds the next page
+const CARDS = 20
+let lastRequest = 0
+
 async function fetchPatients() {
+  const request = ++lastRequest
+  const append = smAndDown.value && page.value > 1
+
   isLoading.value = true
   try {
-    const { data } = await axiosIns.get('/api/patients')
-    const list = Array.isArray(data) ? data : (data.data || [])
+    const { data } = await axiosIns.get('/api/patients', {
+      params: {
+        page: page.value,
+        per_page: smAndDown.value ? CARDS : perPage.value,
+        search: searchTerm.value || undefined,
+        sort: sortBy.value[0]?.key,
+        desc: sortBy.value[0]?.order === 'desc' ? 1 : undefined,
+      },
+    })
 
-    patients.value = list.map(toRow)
+    if (request !== lastRequest)
+      return // a newer search or page is on its way
+
+    const rows = data.data.map(toRow)
+
+    patients.value = append ? [...patients.value, ...rows] : rows
+    total.value = data.total
     loadError.value = false
   }
   catch (error) {
     console.error('Error fetching patients:', error)
-    loadError.value = true
+    if (request === lastRequest)
+      loadError.value = true
   }
   finally {
-    isLoading.value = false
-    hasLoaded.value = true
+    if (request === lastRequest) {
+      isLoading.value = false
+      hasLoaded.value = true
+    }
   }
 }
 
-// Search the fields people actually type: name, barangay or phone number
-const filteredPatients = computed(() => {
-  const q = search.value?.trim().toLowerCase()
-  if (!q)
-    return patients.value
+watch([page, perPage, sortBy], fetchPatients)
 
-  return patients.value.filter(p =>
-    [p.name, p.brg_name, p.pat_mobile].some(v => v?.toLowerCase().includes(q)),
-  )
-})
+function fromFirstPage() {
+  if (page.value === 1)
+    fetchPatients()
+  else
+    page.value = 1
+}
 
-// Phones get cards instead of a five-column table, revealed a page at a time
-const PAGE = 20
-const shown = ref(PAGE)
+watch([searchTerm, smAndDown], fromFirstPage)
 
-watch(search, () => {
-  shown.value = PAGE
-})
+// After a save: the table stays on its page, the cards start over
+const refresh = () => smAndDown.value ? fromFirstPage() : fetchPatients()
 
-const visibleCards = computed(() => filteredPatients.value.slice(0, shown.value))
+// A page that failed to load is asked for again, not skipped
+const showMore = () => loadError.value ? fetchPatients() : page.value++
 
 function openProfileDialog(patient: PatientRow) {
   selectedPatient.value = patient
   showProfileDialog.value = true
 }
 
-async function savePatient(patientData: any, isExisting: boolean) {
-  try {
-    const payload = isExisting ? { id: patientData.id } : patientData
-
-    await axiosIns.post('/api/patients/store-or-update', payload)
-
-    successMessage.value = isExisting ? 'Patient selected successfully.' : 'Patient added successfully.'
-    isSuccess.value = true
-
-    fetchPatients()
-    showAddDialog.value = false
-  }
-  catch (error) {
-    console.error('Error saving patient:', error)
-    errorMessage.value = 'Failed to save patient.'
-    isError.value = true
-  }
-}
-
 function handleAddPatientExisting(patient: any) {
-  savePatient(patient, true)
+  showAddDialog.value = false
+  openProfileDialog(toRow(patient))
 }
 
-function handleAddPatientNew(patient: any) {
-  const norm = (v?: string) => (v || '').trim().toLowerCase()
+const isSavingPatient = ref(false)
 
-  const duplicate = patients.value.find(p =>
-    norm(p.pat_fname) === norm(patient.pat_fname)
-    && norm(p.pat_mname) === norm(patient.pat_mname)
-    && norm(p.pat_lname) === norm(patient.pat_lname),
-  )
-
-  if (duplicate) {
-    errorMessage.value = 'Patient already exists in list'
-    isError.value = true
-
+async function handleAddPatientNew(patient: any) {
+  if (isSavingPatient.value)
     return
-  }
+  isSavingPatient.value = true
+  try {
+    await axiosIns.post('/api/patients/store-or-update', patient)
 
-  savePatient(patient, false)
+    successMessage.value = 'Patient added successfully.'
+    isSuccess.value = true
+    showAddDialog.value = false
+    refresh()
+  }
+  catch (error: any) {
+    console.error('Error saving patient:', error)
+
+    // e.g. "Patient already exists in list"; the dialog stays open to correct it
+    errorMessage.value = error.response?.data?.message ?? 'Failed to save patient.'
+    isError.value = true
+  }
+  finally {
+    isSavingPatient.value = false
+  }
 }
 
 onMounted(fetchPatients)
@@ -192,8 +205,7 @@ onMounted(fetchPatients)
           v-if="hasLoaded && !loadError"
           class="text-body-2 text-medium-emphasis mb-0"
         >
-          {{ search ? `${filteredPatients.length} of ${patients.length}` : patients.length }}
-          patient{{ patients.length === 1 ? '' : 's' }}
+          {{ total }} patient{{ total === 1 ? '' : 's' }}{{ searchTerm ? ' found' : '' }}
         </p>
       </div>
 
@@ -244,7 +256,7 @@ onMounted(fetchPatients)
       />
 
       <VCard
-        v-else-if="!filteredPatients.length && !loadError"
+        v-else-if="!patients.length && !loadError"
         variant="flat"
         class="patients__empty"
       >
@@ -263,7 +275,7 @@ onMounted(fetchPatients)
         class="patients__cards"
       >
         <VCard
-          v-for="p in visibleCards"
+          v-for="p in patients"
           :key="p.id"
           class="patients__card"
           @click="openProfileDialog(p)"
@@ -318,22 +330,28 @@ onMounted(fetchPatients)
         </VCard>
 
         <VBtn
-          v-if="shown < filteredPatients.length"
+          v-if="patients.length < total"
           variant="tonal"
           color="primary"
           block
-          @click="shown += PAGE"
+          :loading="isLoading"
+          @click="showMore"
         >
-          Show more ({{ filteredPatients.length - shown }} left)
+          Show more ({{ total - patients.length }} left)
         </VBtn>
       </div>
     </template>
 
     <!-- Tablets and desktop: table -->
     <VCard v-else>
-      <VDataTable
+      <VDataTableServer
+        v-model:page="page"
+        v-model:items-per-page="perPage"
+        v-model:sort-by="sortBy"
         :headers="headers"
-        :items="filteredPatients"
+        :items="patients"
+        :items-length="total"
+        :items-per-page-options="[10, 25, 50, 100]"
         :loading="isLoading"
         class="green-table"
         item-value="id"
@@ -377,7 +395,7 @@ onMounted(fetchPatients)
         <template #item.pat_mobile="{ item }">
           {{ item.pat_mobile || '—' }}
         </template>
-      </VDataTable>
+      </VDataTableServer>
     </VCard>
 
     <!-- Add Patient Dialog -->
@@ -401,10 +419,9 @@ onMounted(fetchPatients)
 
         <VCardText>
           <AddPatient
-            @close="showAddDialog = false"
+            :saving="isSavingPatient"
             @selected-existing="handleAddPatientExisting"
             @added-new="handleAddPatientNew"
-            @open-profile="openProfileDialog"
           />
         </VCardText>
       </VCard>
@@ -433,7 +450,7 @@ onMounted(fetchPatients)
             v-if="selectedPatient"
             :patient="selectedPatient"
             @close="showProfileDialog = false"
-            @saved="fetchPatients"
+            @saved="refresh"
           />
         </VCardText>
       </VCard>

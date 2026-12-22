@@ -14,7 +14,6 @@ const emit = defineEmits(['loaded'])
 
 
 
-console.log(user.value);
 
 // Props — so this form can be reused for different calls
 const props = defineProps({
@@ -183,25 +182,16 @@ async function fetchMeetingInfo(meetId: number) {
 
     // Step 2: Handle Clinical History
     if (ch) {
-      console.log("✅ Existing clinical history found:", ch);
       clinichis.value = chFromRow(ch);
-      console.log("✅ Clinical History fetched:", clinichis.value);
-    } else {
-      console.log("ℹ️ No clinical history found.");
     }
 
     // Step 3: Handle Physical Exam
     if (pe) {
-      console.log("✅ Existing physical exam found:", pe);
       physexam.value = peFromRow(pe);
-      console.log("✅ Physical Exam fetched:", physexam.value);
-    } else {
-      console.log("ℹ️ No physical exam found.");
     }
 
     // Step 4: If both CH and PE are not found, fetch meeting info
     if (!ch && !pe) {
-      console.log("ℹ️ No clinical history or physical exam found, fetching meeting info.");
       const meetingResponse = await axiosIns.get(`/api/meeting-infoV2`, {
         params: { meet_id: meetId },
       });
@@ -238,11 +228,6 @@ async function fetchMeetingInfo(meetId: number) {
         others: data.others ?? '',
         waist_circumference: data.waist_circumference ?? '',
       };
-
-      console.log("✅ Meeting Info fetched and populated Clinical History & Physical Exam:", {
-        clinichis: clinichis.value,
-        physexam: physexam.value,
-      });
     }
 
     // The doctor's own copy, restored when switching back from the requester's form.

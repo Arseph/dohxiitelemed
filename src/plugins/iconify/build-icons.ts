@@ -11,12 +11,35 @@
  * For Iconify Tools documentation visit https://docs.iconify.design/tools/tools2/
  */
 import { promises as fs } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, extname, join } from 'node:path'
 
 // Installation: npm install --save-dev @iconify/tools @iconify/utils @iconify/json @iconify/iconify
 import { cleanupSVG, importDirectory, isEmptyColor, parseColors, runSVGO } from '@iconify/tools'
 import type { IconifyJSON } from '@iconify/types'
 import { getIcons, getIconsCSS, stringToIcon } from '@iconify/utils'
+
+/**
+ * The Tabler icons named in the app, e.g. "tabler-map-pin". Bundling the whole set
+ * (4,900 icons) made up 2.4 MB of the 2.8 MB of CSS every visitor downloads.
+ * Icons must be written out in full: a name put together at run time isn't found here.
+ * `pnpm run dev` and `pnpm run build` rebuild the bundle first; restart dev after using
+ * an icon for the first time.
+ */
+async function usedTablerIcons(): Promise<string[]> {
+  const root = join(__dirname, '../../..')
+
+  const files = (await fs.readdir(join(root, 'src'), { recursive: true }))
+    .filter(file => ['.vue', '.ts', '.tsx', '.js', '.scss'].includes(extname(file)))
+    .map(file => join(root, 'src', file))
+
+  const names = new Set<string>()
+  for (const file of [...files, join(root, 'themeConfig.ts')]) {
+    for (const [, name] of (await fs.readFile(file, 'utf8')).matchAll(/\btabler[-:]([a-z\d]+(?:-[a-z\d]+)*)/g))
+      names.add(name)
+  }
+
+  return [...names]
+}
 
 /**
  * Script configuration
@@ -86,7 +109,8 @@ const sources: BundleScriptConfig = {
     // 'json/gg.json',
 
     // Iconify JSON file (@iconify/json is a package name, /json/ is directory where files are, then filename)
-    require.resolve('@iconify-json/tabler/icons.json'),
+    // Its icons are filled in below with the ones the app uses
+    { filename: require.resolve('@iconify-json/tabler/icons.json'), icons: [] },
     {
       filename: require.resolve('@iconify-json/mdi/icons.json'),
       icons: [
@@ -136,6 +160,11 @@ const target = join(__dirname, 'icons.css')
   }
 
   const allIcons: IconifyJSON[] = []
+
+  for (const item of sources.json ?? []) {
+    if (typeof item !== 'string' && item.filename.includes('tabler'))
+      item.icons = await usedTablerIcons()
+  }
 
   /**
    * Convert sources.icons to sources.json

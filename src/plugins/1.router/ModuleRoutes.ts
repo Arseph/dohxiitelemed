@@ -15,6 +15,7 @@ const generatedRoutes: Array<RouteRecordRaw> = modules.flatMap((module) => [
     path: `/${module.name}`,
     name: `${module.name}.index`,
     meta: {
+      middleware: [ensureCsrfTokenSet, authenticated],
       resource: module.name,
     },
      component: () => loadComponent(module.name), // Dynamic imports for list views

@@ -5,8 +5,7 @@ const config: CapacitorConfig = {
   appName: 'DOH XII Portal',
   webDir: 'dist',
   server: {
-    url: 'https://employee.dohsox.com',
-    cleartext: true,
+    url: 'https://telemed.doh12.com',
   }
 };
 
