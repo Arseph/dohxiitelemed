@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cStatus } from "@/components/snackbars/cStatus";
 import { axiosIns } from "@/plugins/axios";
-import { onMounted, ref } from "vue";
+import { ref } from "vue";
 import { VForm } from "vuetify/lib/components/index.mjs";
 
 const { isError, errorMessage, isSuccess, successMessage } = cStatus();
@@ -10,11 +10,12 @@ const addpform = ref(null)
 const emit = defineEmits([
   "selectedExisting",
   "addedNew",
-  "openProfile",
-  "close",
 ]);
 
 const patients = ref<any[]>([]);
+const search = ref("");
+const isSearching = ref(false);
+let lastSearch = 0;
 const selectedPatient = ref<any>(null);
 const isAddingNew = ref(false);
 
@@ -44,9 +45,14 @@ const patientinfo = ref({
 });
 
 async function fetchPatients() {
+  const request = ++lastSearch;
+  isSearching.value = true;
   try {
-    const response = await axiosIns.get("/api/patients");
-    const data = response.data.data || response.data;
+    const response = await axiosIns.get("/api/patients", {
+      params: { search: search.value || undefined, sort: "name", per_page: 25 },
+    });
+    if (request !== lastSearch) return; // a newer search is on its way
+    const data = response.data.data;
 
     patients.value = data.map((p: any) => {
       const dob = p.pat_birthDate ? new Date(p.pat_birthDate) : null;
@@ -68,8 +74,15 @@ async function fetchPatients() {
     });
   } catch (e) {
     console.error("Error fetching patients:", e);
+  } finally {
+    if (request === lastSearch) isSearching.value = false;
   }
 }
+
+// The field shows the picked patient's name: that is not a new search
+watchDebounced(search, (text) => {
+  if (text !== selectedPatient.value?.fullName) fetchPatients();
+}, { debounce: 300 });
 
 function selectPatient(p: any) {
   if (!p) return;
@@ -101,7 +114,6 @@ async function addPatient() {
   // Selecting existing patient — no validation needed
   if (selectedPatient.value) {
     emit("selectedExisting", selectedPatient.value);
-    emit("close");
     return;
   }
 
@@ -118,22 +130,18 @@ async function addPatient() {
       return;
     }
 
+    // The list closes this dialog once it is saved, so a refused one can be corrected
     emit("addedNew", patientinfo.value);
-    emit("close");
   }
 }
 
-
-function openProfile() {
-  if (selectedPatient.value) emit("openProfile", selectedPatient.value);
-}
 
 const getImageUrl = (path: string) => {
   if (!path) return "";
   return `/${path.replace(/^\/+/, "")}`;
 };
 
-onMounted(fetchPatients);
+fetchPatients();
 
 const toUpperCase = (field: string) => {
   if (field in patientinfo.value) {
@@ -151,7 +159,7 @@ const requiredValidator = (v) => !!v || 'This field is required'
         <!-- <pre>{{ selectedPatient }}</pre> -->
         <VCol cols="12">
           <!-- Autocomplete for existing patients -->
-          <VAutocomplete v-model="selectedPatient" :items="patients" item-title="fullName" item-value="id"
+          <VAutocomplete v-model="selectedPatient" v-model:search="search" :items="patients" :loading="isSearching" no-filter item-title="fullName" item-value="id"
             label="Search Existing Patients" clearable return-object @change="selectPatient" @click="cancelAddNew" />
         </VCol>
 
@@ -162,8 +170,8 @@ const requiredValidator = (v) => !!v || 'This field is required'
               <VCol cols="12" md="2">
                 <VAvatar size="80" class="mx-auto elevation-1"
                   style="border: 3px solid #1976d2; border-radius: 50%; overflow: hidden;">
-                  <template v-if="previewImage || selectedPatient.pat_image">
-                    <img :src="previewImage || getImageUrl(selectedPatient.pat_image)" alt="Profile Picture"
+                  <template v-if="selectedPatient.pat_image">
+                    <img :src="getImageUrl(selectedPatient.pat_image)" alt="Profile Picture"
                       style="width: 100%; height: 100%; object-fit: contain; object-position: center;" />
                   </template>
                   <template v-else>
@@ -175,8 +183,7 @@ const requiredValidator = (v) => !!v || 'This field is required'
                 <b>Full Name:</b> {{ selectedPatient.fullName }} <br />
                 <b>Birth Date:</b> {{ selectedPatient.pat_birthDate }}
                 <span v-if="selectedPatient.age">({{ selectedPatient.age }})</span> <br />
-                <VBtn color="primary" @click="addPatient">Select Patient</VBtn>
-                <VBtn color="secondary" class="ml-2" @click="openProfile">View Profile</VBtn>
+                <VBtn color="primary" @click="addPatient">Open Profile</VBtn>
               </VCol>
             </VRow>
           </VCard>

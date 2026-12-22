@@ -29,14 +29,14 @@ const submit = async () => {
     const response = await axios.post(`${API_URL}/api/auth/password/email`, {
       email: email.value,
     })
-    alertMessage.value = 'Reset link sent successfully'
+    alertMessage.value = response.data.message
     showAlert.value = true
     alertColor.value = 'primary'
     loadingButton.value = false
   }
-  catch (error) {
+  catch (error: any) {
     alertColor.value = 'error'
-    alertMessage.value = error.response.data.message
+    alertMessage.value = error.response?.data?.message ?? 'Something went wrong. Please try again.'
     showAlert.value = true
     loadingButton.value = false
   }

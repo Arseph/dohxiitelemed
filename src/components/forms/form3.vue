@@ -428,7 +428,7 @@ function applyCv(cv: Record<string, any>) {
     covids.value.food_es_date_last_expose = cv.food_es_date_last_expose ?? null;
     covids.value.food_es_name = cv.food_es_name ?? null;
     covids.value.food_es_name_type = cv.food_es_name_type ?? null;
-    covids.value.store = Number(cv.store) ?? null; //number because varchar in db
+    covids.value.store = cv.store == null || cv.store === '' ? null : Number(cv.store); // varchar in db; blank = not answered
     covids.value.store_specify_type = cv.store_specify_type ?? null;
     covids.value.store_address = cv.store_address ?? null;
     covids.value.store_date_last_expose = cv.store_date_last_expose ?? null;
@@ -555,11 +555,7 @@ async function fetchMeetingInfo() {
             cvExists = !!cv;
 
             if (cv) {
-                console.log("✅ Existing covid screening found:",);
-
                 applyCv(cv);
-            } else {
-                console.log("ℹ️ No covid screening found for this meeting ID.");
             }
         }
 
@@ -573,11 +569,7 @@ async function fetchMeetingInfo() {
             caExists = !!ca;
 
             if (ca) {
-                console.log("✅ Existing covid assessment profile found:",);
-
                 applyCa(ca);
-            } else {
-                console.log("ℹ️ No covid assessment found for this meeting ID.");
             }
         }
 

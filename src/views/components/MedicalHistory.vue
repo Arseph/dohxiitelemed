@@ -25,6 +25,9 @@ const medform = ref<VForm>()
 const { isError, errorMessage, isSuccess, successMessage } = cStatus()
 
 const isEditing = ref(false)
+
+// From the API: the doctors of the patient's facility or of an accepted consultation
+const canEdit = ref<boolean>()
 const isLoading = ref(false)
 const isSaving = ref(false)
 
@@ -407,6 +410,7 @@ async function fetchHistory() {
     const response = await axiosIns.get(`/api/medical-history/${props.patient.id}`)
     const record = response.data.data
 
+    canEdit.value = !!response.data.can_edit
     if (record) {
       for (const key of Object.keys(history.value)) {
         if (record[key] !== undefined && record[key] !== null)
@@ -546,7 +550,7 @@ watch(() => props.patient?.id, id => {
       </template>
     </VTooltip>
     <VTooltip
-      v-if="!isEditing"
+      v-if="!isEditing && canEdit"
       text="Edit"
       location="top"
     >
@@ -570,6 +574,17 @@ watch(() => props.patient?.id, id => {
       color="primary"
       class="mb-4"
     />
+
+    <VAlert
+      v-if="canEdit === false"
+      type="info"
+      variant="tonal"
+      density="compact"
+      icon="tabler-eye"
+      class="mb-3"
+    >
+      View only. You can add to this history once you accept the consultation.
+    </VAlert>
 
     <!-- Present illness -->
     <div class="text-h6 mt-2 mb-2">

@@ -28,6 +28,7 @@ app.use(cors())
 const httpServer = http.createServer(app)
 
 const io = socketIo(httpServer, {
+  maxHttpBufferSize: 256 * 1024, // call setup messages are a few KB
   cors: {
     origin: 'https://telemed.doh12.com', // LIVE frontend origin
     // origin: '*', // local testing only
@@ -57,8 +58,39 @@ app.post('/internal/notify', express.json({ limit: '1kb' }), (req, res) => {
   res.sendStatus(204)
 })
 
+// ---- Video call rooms ----
+// The API gives each participant of a teleconsult a signed pass to its room
+// (GET /api/teleconsultation/{id}/call-access, CallAccessService.php). Checking the
+// signature here is what keeps strangers out of a call: the consult number alone is
+// easy to guess. Returns the room name, or null.
+const callRoom = token => {
+  const [payload, signature] = String(token || '').split('.')
+  if (!REALTIME_SECRET || !payload || !signature)
+    return null
+
+  const expected = Buffer.from(crypto.createHmac('sha256', REALTIME_SECRET).update(`call:${payload}`).digest('hex'))
+  const given = Buffer.from(signature)
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected))
+    return null
+
+  const [consultId, , expires] = Buffer.from(payload, 'base64url').toString().split('.')
+
+  return /^\d+$/.test(consultId) && Number(expires) > Date.now() / 1000 ? `call:${consultId}` : null
+}
+
 io.on('connection', socket => {
   console.log('Client connected:', socket.id)
+
+  // Every handler gets an object, and a bad message is logged instead of stopping the
+  // server (which would drop everyone's calls)
+  const on = (event, handler) => socket.on(event, (payload, ...rest) => {
+    try {
+      handler(payload !== null && typeof payload === 'object' ? payload : {}, ...rest)
+    }
+    catch (error) {
+      console.error(`${event} failed:`, error.message)
+    }
+  })
 
   // A logged-in tab listens on its private room (from GET /api/notifications)
   socket.on('watch-notifications', channel => {
@@ -66,63 +98,56 @@ io.on('connection', socket => {
       socket.join(`notify:${channel}`)
   })
 
-  let currentRoom = null // ✅ track room per socket
+  // The one call this socket was let into. Messages go there and nowhere else,
+  // whatever room the client names.
+  let currentRoom = null
+  const relay = (event, ...args) => {
+    if (currentRoom)
+      socket.to(currentRoom).emit(event, ...args)
+  }
 
-  socket.on('join', roomId => {
-    // socket.join(roomId) // ❌ didn't save roomId for disconnect
-    currentRoom = roomId // ✅ save it
-    socket.join(roomId)
-    console.log(`${socket.id} joined room: ${roomId}`)
+  // { token } -> reply({ ok })
+  on('join', ({ token }, reply) => {
+    const room = callRoom(token)
+    if (room && room !== currentRoom) {
+      if (currentRoom)
+        socket.leave(currentRoom)
+      currentRoom = room
+      socket.join(room)
+    }
+    console.log(`${socket.id} ${room ? `joined ${room}` : 'was refused: no valid call pass'}`)
+    if (typeof reply === 'function')
+      reply({ ok: !!room })
   })
 
-  socket.on('offer', ({ roomId, offer }) => {
-    socket.to(roomId).emit('offer', offer)
-  })
-
-  socket.on('answer', ({ roomId, answer }) => {
-    socket.to(roomId).emit('answer', answer)
-  })
-
-  socket.on('ice-candidate', ({ roomId, candidate }) => {
-    socket.to(roomId).emit('ice-candidate', candidate)
-  })
+  on('offer', ({ offer }) => relay('offer', offer))
+  on('answer', ({ answer }) => relay('answer', answer))
+  on('ice-candidate', ({ candidate }) => relay('ice-candidate', candidate))
 
   // ---- Teleconsultation form collaboration ----
   // Relayed to the rest of the room only. The sender is the one that talks to the
   // API; these events just tell the other side when to look again.
 
   // Someone entered or left edit mode on a form. { form, by, editing }
-  socket.on('form-editing', ({ roomId, form, by, editing }) => {
-    socket.to(roomId).emit('form-editing', { form, by, editing, id: socket.id })
-  })
+  on('form-editing', ({ form, by, editing }) => relay('form-editing', { form, by, editing, id: socket.id }))
 
   // Someone saved a form — the other side refetches it. { form, by }
-  socket.on('form-saved', ({ roomId, form, by }) => {
-    socket.to(roomId).emit('form-saved', { form, by })
-  })
+  on('form-saved', ({ form, by }) => relay('form-saved', { form, by }))
 
   // The host says whether they are recording, so the other side can show a notice.
-  socket.on('recording-state', ({ roomId, recording }) => {
-    socket.to(roomId).emit('recording-state', { recording: !!recording })
-  })
+  on('recording-state', ({ recording }) => relay('recording-state', { recording: !!recording }))
 
   // Someone clicked End — end it on the other side too, instead of leaving them
   // looking at a frozen video until they notice.
-  socket.on('end-call', ({ roomId }) => {
-    socket.to(roomId).emit('call-ended')
-  })
+  on('end-call', () => relay('call-ended'))
 
   socket.on('disconnect', () => {
     console.log('Client disconnected:', socket.id)
 
     // Drop the "is editing" banner this socket was responsible for, otherwise it
     // sticks on the other screen for the rest of the consultation.
-    if (currentRoom)
-      socket.to(currentRoom).emit('form-editing', { editing: false, id: socket.id })
-
-    // socket.to(roomId).emit("user-disconnected", socket.id) // ❌ roomId not in scope here
-    if (currentRoom)
-      socket.to(currentRoom).emit('user-disconnected', socket.id) // ✅ now in scope
+    relay('form-editing', { editing: false, id: socket.id })
+    relay('user-disconnected', socket.id)
   })
 })
 

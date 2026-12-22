@@ -314,7 +314,6 @@ async function fetchMeetingInfo(meetId: number) {
     // ✅ Fix 2: guard both flat and nested response shapes
     const data = meetResp.data?.data ?? meetResp.data ?? {};
 
-    console.log('🔍 RAW meeting data:', JSON.stringify(data)); // remove after confirming
 
     /* ── 2. Doctor ── */
     const doc = data.doctor ?? {};
@@ -338,7 +337,6 @@ async function fetchMeetingInfo(meetId: number) {
         const patResp = await axiosIns.get(`/api/patients/${patientId}`);
         const pat = patResp.data?.data ?? patResp.data ?? {};
         applyPatientProfile(pat);
-        console.log('✅ Patient loaded from /api/patients/:id', pat);
       } catch (patErr) {
         console.warn('⚠️ /api/patients/:id failed, falling back to meeting patient data', patErr);
         applyPatientProfile(data.patient ?? {});
@@ -363,7 +361,6 @@ async function fetchMeetingInfo(meetId: number) {
       applyDp(dp);
     } else {
       meeting.value.demoprofile_id = null;
-      console.log('ℹ️ No DP record found — patient profile data used as baseline');
     }
 
     /* ── 6. Snapshot for cancel/restore ── */
