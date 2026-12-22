@@ -14,6 +14,10 @@ interface DashboardStats {
     consultations: number
     upcoming: number
     finished: number
+
+    // Started but closed without a consultation (not in finished)
+    no_show?: number
+    interrupted?: number
     patients: number
   }
   monthly: MonthStat[]
@@ -47,13 +51,23 @@ const fetchStats = async () => {
 
 onMounted(fetchStats)
 
+// Under Finished: calls that started but were not held, counted apart
+const closedNote = (t?: DashboardStats['totals']) => {
+  const parts = [
+    t?.no_show ? `${t.no_show.toLocaleString()} not joined` : '',
+    t?.interrupted ? `${t.interrupted.toLocaleString()} interrupted` : '',
+  ].filter(Boolean)
+
+  return parts.length ? `Not counted: ${parts.join(', ')}` : ''
+}
+
 const cards = computed(() => {
   const t = stats.value?.totals
 
   return [
     { title: 'Consultations', value: t?.consultations, icon: 'tabler-video', color: 'primary' },
     { title: 'Upcoming', value: t?.upcoming, icon: 'tabler-calendar-event', color: 'info' },
-    { title: 'Finished', value: t?.finished, icon: 'tabler-circle-check', color: 'success' },
+    { title: 'Finished', value: t?.finished, icon: 'tabler-circle-check', color: 'success', note: closedNote(t) },
     { title: 'Patients', value: t?.patients, icon: 'tabler-users', color: 'warning' },
   ]
 })
@@ -190,6 +204,12 @@ function hexToRgb(hex: string) {
                   {{ card.value?.toLocaleString() ?? '–' }}
                 </template>
               </h4>
+              <div
+                v-if="card.note"
+                class="text-caption text-medium-emphasis"
+              >
+                {{ card.note }}
+              </div>
             </div>
           </VCardText>
         </VCard>

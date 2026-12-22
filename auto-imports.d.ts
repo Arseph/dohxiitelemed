@@ -12,9 +12,16 @@ declare global {
   const DASHBOARD_FOR_EVERYONE: typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']
   const DASHBOARD_TAB_VISIBLE: typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']
   const EffectScope: typeof import('vue')['EffectScope']
+  const FEEDBACK_CHANGE_EVENTS: typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']
+  const FEEDBACK_REVIEWER_LEVELS: typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']
+  const LATE_MINUTES: typeof import('./src/composables/useConsultState')['LATE_MINUTES']
+  const MISSED_HOURS: typeof import('./src/composables/useConsultState')['MISSED_HOURS']
+  const NO_SHOW_AUTO_MINUTES: typeof import('./src/composables/useConsultState')['NO_SHOW_AUTO_MINUTES']
+  const NO_SHOW_MINUTES: typeof import('./src/composables/useConsultState')['NO_SHOW_MINUTES']
   const RHU_CATEGORY: typeof import('./src/utils/roles')['RHU_CATEGORY']
   const SCHEDULE_ADMIN_LEVELS: typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']
   const URGENT_TYPES: typeof import('./src/composables/useNotifications')['URGENT_TYPES']
+  const WAITING_NUDGE_MINUTES: typeof import('./src/composables/useConsultState')['WAITING_NUDGE_MINUTES']
   const WEEKDAYS: typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']
   const acceptHMRUpdate: typeof import('pinia')['acceptHMRUpdate']
   const addDayOff: typeof import('./src/composables/usePhysicianSchedule')['addDayOff']
@@ -71,6 +78,7 @@ declare global {
   const firebaseConfig: typeof import('./src/utils/firebase')['firebaseConfig']
   const firebaseConfigured: typeof import('./src/utils/firebase')['firebaseConfigured']
   const firebaseVapidKey: typeof import('./src/utils/firebase')['firebaseVapidKey']
+  const formatClock: typeof import('./src/composables/useConsultState')['formatClock']
   const formatDate: typeof import('./src/@core/utils/formatters')['formatDate']
   const formatDateLong: typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']
   const formatDateShort: typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']
@@ -92,6 +100,7 @@ declare global {
   const isDoctor: typeof import('./src/utils/roles')['isDoctor']
   const isEmpty: typeof import('./src/@core/utils/helpers')['isEmpty']
   const isEmptyArray: typeof import('./src/@core/utils/helpers')['isEmptyArray']
+  const isFeedbackReviewer: typeof import('./src/utils/roles')['isFeedbackReviewer']
   const isNullOrUndefined: typeof import('./src/@core/utils/helpers')['isNullOrUndefined']
   const isObject: typeof import('./src/@core/utils/helpers')['isObject']
   const isPhysician: typeof import('./src/utils/roles')['isPhysician']
@@ -156,6 +165,7 @@ declare global {
   const refDefault: typeof import('@vueuse/core')['refDefault']
   const refThrottled: typeof import('@vueuse/core')['refThrottled']
   const refWithControl: typeof import('@vueuse/core')['refWithControl']
+  const refreshFeedbackCount: typeof import('./src/composables/useFeedbackCount')['refreshFeedbackCount']
   const regexValidator: typeof import('./src/@core/utils/validators')['regexValidator']
   const registerPlugins: typeof import('./src/@core/utils/plugins')['registerPlugins']
   const registerPlugins_: typeof import('./src/@core/utils/plugins')['registerPlugins_']
@@ -231,6 +241,7 @@ declare global {
   const useCloned: typeof import('@vueuse/core')['useCloned']
   const useColorMode: typeof import('@vueuse/core')['useColorMode']
   const useConfirmDialog: typeof import('@vueuse/core')['useConfirmDialog']
+  const useConsultState: typeof import('./src/composables/useConsultState')['useConsultState']
   const useCookie: typeof import('./src/@core/composable/useCookie')['useCookie']
   const useCounter: typeof import('@vueuse/core')['useCounter']
   const useCssModule: typeof import('vue')['useCssModule']
@@ -263,6 +274,7 @@ declare global {
   const useEventSource: typeof import('@vueuse/core')['useEventSource']
   const useEyeDropper: typeof import('@vueuse/core')['useEyeDropper']
   const useFavicon: typeof import('@vueuse/core')['useFavicon']
+  const useFeedbackCount: typeof import('./src/composables/useFeedbackCount')['useFeedbackCount']
   const useFetch: typeof import('@vueuse/core')['useFetch']
   const useFileDialog: typeof import('@vueuse/core')['useFileDialog']
   const useFileSystemAccess: typeof import('@vueuse/core')['useFileSystemAccess']
@@ -425,9 +437,16 @@ declare module 'vue' {
     readonly DASHBOARD_FOR_EVERYONE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_FOR_EVERYONE']>
     readonly DASHBOARD_TAB_VISIBLE: UnwrapRef<typeof import('./src/utils/roles')['DASHBOARD_TAB_VISIBLE']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly FEEDBACK_CHANGE_EVENTS: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['FEEDBACK_CHANGE_EVENTS']>
+    readonly FEEDBACK_REVIEWER_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['FEEDBACK_REVIEWER_LEVELS']>
+    readonly LATE_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['LATE_MINUTES']>
+    readonly MISSED_HOURS: UnwrapRef<typeof import('./src/composables/useConsultState')['MISSED_HOURS']>
+    readonly NO_SHOW_AUTO_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['NO_SHOW_AUTO_MINUTES']>
+    readonly NO_SHOW_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['NO_SHOW_MINUTES']>
     readonly RHU_CATEGORY: UnwrapRef<typeof import('./src/utils/roles')['RHU_CATEGORY']>
     readonly SCHEDULE_ADMIN_LEVELS: UnwrapRef<typeof import('./src/utils/roles')['SCHEDULE_ADMIN_LEVELS']>
     readonly URGENT_TYPES: UnwrapRef<typeof import('./src/composables/useNotifications')['URGENT_TYPES']>
+    readonly WAITING_NUDGE_MINUTES: UnwrapRef<typeof import('./src/composables/useConsultState')['WAITING_NUDGE_MINUTES']>
     readonly WEEKDAYS: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['WEEKDAYS']>
     readonly acceptHMRUpdate: UnwrapRef<typeof import('pinia')['acceptHMRUpdate']>
     readonly addDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['addDayOff']>
@@ -484,6 +503,7 @@ declare module 'vue' {
     readonly firebaseConfig: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfig']>
     readonly firebaseConfigured: UnwrapRef<typeof import('./src/utils/firebase')['firebaseConfigured']>
     readonly firebaseVapidKey: UnwrapRef<typeof import('./src/utils/firebase')['firebaseVapidKey']>
+    readonly formatClock: UnwrapRef<typeof import('./src/composables/useConsultState')['formatClock']>
     readonly formatDate: UnwrapRef<typeof import('./src/@core/utils/formatters')['formatDate']>
     readonly formatDateLong: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateLong']>
     readonly formatDateShort: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['formatDateShort']>
@@ -504,6 +524,7 @@ declare module 'vue' {
     readonly isDoctor: UnwrapRef<typeof import('./src/utils/roles')['isDoctor']>
     readonly isEmpty: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmpty']>
     readonly isEmptyArray: UnwrapRef<typeof import('./src/@core/utils/helpers')['isEmptyArray']>
+    readonly isFeedbackReviewer: UnwrapRef<typeof import('./src/utils/roles')['isFeedbackReviewer']>
     readonly isNullOrUndefined: UnwrapRef<typeof import('./src/@core/utils/helpers')['isNullOrUndefined']>
     readonly isObject: UnwrapRef<typeof import('./src/@core/utils/helpers')['isObject']>
     readonly isPhysician: UnwrapRef<typeof import('./src/utils/roles')['isPhysician']>
@@ -567,6 +588,7 @@ declare module 'vue' {
     readonly refDefault: UnwrapRef<typeof import('@vueuse/core')['refDefault']>
     readonly refThrottled: UnwrapRef<typeof import('@vueuse/core')['refThrottled']>
     readonly refWithControl: UnwrapRef<typeof import('@vueuse/core')['refWithControl']>
+    readonly refreshFeedbackCount: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['refreshFeedbackCount']>
     readonly regexValidator: UnwrapRef<typeof import('./src/@core/utils/validators')['regexValidator']>
     readonly registerPlugins: UnwrapRef<typeof import('./src/@core/utils/plugins')['registerPlugins']>
     readonly removeDayOff: UnwrapRef<typeof import('./src/composables/usePhysicianSchedule')['removeDayOff']>
@@ -640,6 +662,7 @@ declare module 'vue' {
     readonly useCloned: UnwrapRef<typeof import('@vueuse/core')['useCloned']>
     readonly useColorMode: UnwrapRef<typeof import('@vueuse/core')['useColorMode']>
     readonly useConfirmDialog: UnwrapRef<typeof import('@vueuse/core')['useConfirmDialog']>
+    readonly useConsultState: UnwrapRef<typeof import('./src/composables/useConsultState')['useConsultState']>
     readonly useCookie: UnwrapRef<typeof import('./src/@core/composable/useCookie')['useCookie']>
     readonly useCounter: UnwrapRef<typeof import('@vueuse/core')['useCounter']>
     readonly useCssModule: UnwrapRef<typeof import('vue')['useCssModule']>
@@ -671,6 +694,7 @@ declare module 'vue' {
     readonly useEventSource: UnwrapRef<typeof import('@vueuse/core')['useEventSource']>
     readonly useEyeDropper: UnwrapRef<typeof import('@vueuse/core')['useEyeDropper']>
     readonly useFavicon: UnwrapRef<typeof import('@vueuse/core')['useFavicon']>
+    readonly useFeedbackCount: UnwrapRef<typeof import('./src/composables/useFeedbackCount')['useFeedbackCount']>
     readonly useFetch: UnwrapRef<typeof import('@vueuse/core')['useFetch']>
     readonly useFileDialog: UnwrapRef<typeof import('@vueuse/core')['useFileDialog']>
     readonly useFileSystemAccess: UnwrapRef<typeof import('@vueuse/core')['useFileSystemAccess']>

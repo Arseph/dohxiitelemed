@@ -4,6 +4,7 @@ import middleware from '@/plugins/1.router/middlewares/middleware';
 import ModuleRoutes from '@/plugins/1.router/ModuleRoutes';
 import ProfileRoutes from '@/plugins/1.router/ProfileRoutes';
 import ScheduleRoutes from '@/plugins/1.router/ScheduleRoutes';
+import FeedbackRoutes from '@/plugins/1.router/FeedbackRoutes';
 import { setupLayouts } from 'virtual:generated-layouts';
 import type { App } from 'vue';
 import type { RouteRecordRaw } from 'vue-router/auto';
@@ -33,6 +34,7 @@ const router = createRouter({
     ...ProfileRoutes.map(route => recursiveLayouts(route)),
     ...DashboardRoutes.map(route => recursiveLayouts(route)),
     ...ScheduleRoutes.map(route => recursiveLayouts(route)),
+    ...FeedbackRoutes.map(route => recursiveLayouts(route)),
     ...AuthRoutes
   ],
 });

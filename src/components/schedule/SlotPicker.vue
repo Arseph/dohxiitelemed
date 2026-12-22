@@ -13,11 +13,14 @@ interface SlotValue {
 const props = defineProps<{
   doctorId: number
 
-  // While editing a Pending request, its own held slot counts as free
+  // Leave this request out of the per-slot request counts (the physician's own view of it)
   ignorePendingId?: number | null
 
   // Start on this slot (e.g. picked in the schedule dialog); selected if still free
   initial?: { date: string; from: string } | null
+
+  // The physician picking a time to accept a request at (changes the other-requests note)
+  physicianView?: boolean
 }>()
 
 const model = defineModel<SlotValue | null>({ default: null })
@@ -125,6 +128,28 @@ const isPicked = (slot: ScheduleSlot) =>
 
 const freeCount = computed(() => slots.value.filter(s => s.available).length)
 
+const slotTitle = (s: ScheduleSlot) => {
+  if (s.reason === 'booked')
+    return 'Already booked'
+  if (s.reason === 'past')
+    return 'Too soon to book'
+  if (s.reason === 'unavailable')
+    return 'Physician unavailable'
+  if (s.requests)
+    return `${s.requests} other ${s.requests === 1 ? 'request' : 'requests'} for this time. The physician accepts one; the others are asked to pick another time.`
+
+  return 'Available'
+}
+
+// The picked time already has other requests waiting on it
+const pickedRequests = computed(() => {
+  const picked = model.value
+
+  return picked && picked.date === selectedDate.value
+    ? (slots.value.find(s => s.from === picked.from)?.requests ?? 0)
+    : 0
+})
+
 // Refresh when someone else books or frees a slot (Pusher re-broadcast from App.vue)
 const onNotification = () => load(selectedDate.value)
 
@@ -229,7 +254,7 @@ defineExpose({ reload: () => load(selectedDate.value) })
           :disabled="!s.available"
           :color="isPicked(s) ? 'success' : undefined"
           :variant="isPicked(s) ? 'flat' : 'tonal'"
-          :title="s.reason === 'booked' ? 'Already taken' : s.reason === 'past' ? 'Too soon to book' : s.reason === 'unavailable' ? 'Physician unavailable' : 'Available'"
+          :title="slotTitle(s)"
           label
           @click="pickSlot(s)"
         >
@@ -240,6 +265,16 @@ defineExpose({ reload: () => load(selectedDate.value) })
             size="16"
           />
           {{ formatTime(s.from) }}
+          <span
+            v-if="s.available && s.requests"
+            class="slot-picker__requests"
+            :aria-label="`${s.requests} other ${s.requests === 1 ? 'request' : 'requests'}`"
+          >
+            <VIcon
+              icon="tabler-users"
+              size="13"
+            />{{ s.requests }}
+          </span>
         </VChip>
       </div>
 
@@ -255,6 +290,33 @@ defineExpose({ reload: () => load(selectedDate.value) })
         />
         {{ formatDateLong(model.date) }}, {{ formatTime(model.from) }} – {{ formatTime(model.to) }}
       </div>
+      <VAlert
+        v-if="pickedRequests"
+        type="info"
+        variant="tonal"
+        density="compact"
+        icon="tabler-users"
+        class="mt-2"
+      >
+        <template v-if="props.physicianView">
+          Accepting at this time also declines the {{ pickedRequests }} other {{ pickedRequests === 1 ? 'request' : 'requests' }} for it, and {{ pickedRequests === 1 ? 'its requester is' : 'their requesters are' }} asked to choose another time.
+        </template>
+        <template v-else>
+          This time already has {{ pickedRequests }} other {{ pickedRequests === 1 ? 'request' : 'requests' }}.
+          The physician accepts one; if it isn't yours, you'll be notified to choose another time.
+        </template>
+      </VAlert>
     </template>
   </div>
 </template>
+
+<style scoped>
+.slot-picker__requests {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-inline-start: 6px;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+</style>

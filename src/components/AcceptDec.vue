@@ -19,8 +19,23 @@ const requestedSlot = computed(() => props.data.sched_date && props.data.sched_f
 // An accepted teleconsult put back here by the physician's emergency/unavailability
 const isReconfirm = computed(() => !!props.data.meet_id)
 
+// Unanswered re-confirmations close RECONFIRM_HOURS after being put on hold
+// (RequestOutcomeService::RECONFIRM_HOURS on the backend)
+const RECONFIRM_HOURS = 24
+
+const reconfirmClosesAt = computed(() => {
+  if (!isReconfirm.value || !props.data.updated_at)
+    return ''
+  const at = new Date(new Date(props.data.updated_at).getTime() + RECONFIRM_HOURS * 3_600_000)
+
+  return Number.isNaN(at.getTime()) ? '' : new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(at)
+})
+
 // Is the requested time still possible (not inside a day off / emergency, not taken)?
 const requestedOk = ref<boolean | null>(null)
+
+// Other requests waiting on the requested time: accepting this one declines them
+const otherRequests = ref(0)
 
 // 'requested' | 'slot' (another open slot) | 'custom' (any time)
 const mode = ref<'requested' | 'slot' | 'custom'>(requestedSlot.value ? 'requested' : 'slot')
@@ -36,6 +51,7 @@ onMounted(async () => {
 
     // Missing from the list (whole day off, hours changed, too soon) means it can't be kept
     requestedOk.value = slot ? slot.available : false
+    otherRequests.value = slot?.requests ?? 0
   }
   catch {
     requestedOk.value = true
@@ -76,6 +92,15 @@ const canAccept = computed(() => {
   return !!teleDate.value && !!time.value
 })
 
+// Already closed (expired without a reply, or lost to another accepted request):
+// nothing left to do here, so close and let the list refresh
+const closeIfGone = (error: any) => {
+  if (error?.response?.status === 409 || error?.response?.status === 404) {
+    isDone.value = true
+    setTimeout(() => emit('close'), 2500)
+  }
+}
+
 const handleAccept = async () => {
 
   if (isSubmitting.value || isDone.value || !canAccept.value) return
@@ -104,13 +129,13 @@ const handleAccept = async () => {
   } catch (error) {
     errorMessage.value = apiErrorMessage(error)
     isError.value = true
+    closeIfGone(error)
   } finally {
     isSubmitting.value = false
   }
 }
 
 // Rejecting needs a reason: the requester sees it under My Requests.
-// It also frees the held slot for other requesters.
 const declineDialog = ref(false)
 const declineReason = ref('')
 
@@ -131,6 +156,8 @@ const handleDecline = async () => {
   } catch (error) {
     errorMessage.value = apiErrorMessage(error)
     isError.value = true
+    declineDialog.value = false
+    closeIfGone(error)
   } finally {
     isSubmitting.value = false
   }
@@ -157,6 +184,9 @@ const formatDate = (date: Date | string | null) => {
     This teleconsultation was accepted before you marked yourself unavailable
     <template v-if="props.data.remarks">({{ props.data.remarks }})</template>.
     Accept it at another time or reject it.
+    <template v-if="reconfirmClosesAt">
+      If no new time is chosen by <strong>{{ reconfirmClosesAt }}</strong>, it closes and the requester is asked to request another time.
+    </template>
   </VAlert>
 
   <VCardText class="px-0 pt-0">
@@ -184,6 +214,10 @@ const formatDate = (date: Date | string | null) => {
           <div v-if="requestedOk === false" class="mt-1">
             You are no longer available at this time. Pick another time or reject the request.
           </div>
+          <div v-else-if="otherRequests && !isReconfirm" class="mt-1">
+            {{ otherRequests }} other {{ otherRequests === 1 ? 'request is' : 'requests are' }} waiting on this time.
+            Accepting this one declines {{ otherRequests === 1 ? 'it' : 'them' }}, and {{ otherRequests === 1 ? 'its requester is' : 'their requesters are' }} asked to choose another time.
+          </div>
         </VAlert>
       </VCol>
 
@@ -197,7 +231,7 @@ const formatDate = (date: Date | string | null) => {
       </VCol>
 
       <VCol v-if="mode === 'slot'" cols="12">
-        <SlotPicker v-model="pickedSlot" :doctor-id="props.data.doctor_id" :ignore-pending-id="props.data.id" />
+        <SlotPicker v-model="pickedSlot" :doctor-id="props.data.doctor_id" :ignore-pending-id="props.data.id" physician-view />
       </VCol>
 
       <template v-if="mode === 'custom'">
@@ -226,7 +260,7 @@ const formatDate = (date: Date | string | null) => {
   <VDialog v-model="declineDialog" max-width="460">
     <VCard title="Reject request?">
       <VCardText>
-        <p class="mb-4">The requester is notified with your reason, and the time slot opens up again.</p>
+        <p class="mb-4">The requester is notified with your reason.</p>
         <AppTextarea v-model="declineReason" label="Reason for rejecting *" rows="3" auto-grow maxlength="255" counter="255"
           placeholder="e.g. Not within my specialty; please refer to Internal Medicine"
           :rules="[(v: string) => !!v?.trim() || 'A reason is required']" />
