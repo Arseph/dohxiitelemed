@@ -42,6 +42,10 @@ public/mockServiceWorker.js
 .env*
 !.env.example
 
+# Private keys
+*.key
+privkey*.pem
+
 # Vite leaves these behind when a config reload is interrupted
 vite.config.ts.timestamp-*
 
