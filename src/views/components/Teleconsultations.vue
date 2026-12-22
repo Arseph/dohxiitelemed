@@ -6,6 +6,7 @@ import Form2 from '../../components/forms/form2.vue'
 import Form3 from '../../components/forms/form3.vue'
 import Form4 from '../../components/forms/form4.vue'
 import Form5 from '../../components/forms/form5.vue'
+import { axiosIns } from '@/plugins/axios'
 
 const props = defineProps<{ patient: Record<string, any> }>()
 
@@ -13,10 +14,31 @@ const emit = defineEmits<{ hideColumn: [hidden: boolean] }>()
 
 const { smAndDown } = useDisplay()
 
-const localPatient = reactive<Record<string, any>>({ ...props.patient })
+const consultations = ref<any[]>([])
+const isLoading = ref(false)
+const loadError = ref(false)
+
+async function fetchConsultations() {
+  isLoading.value = true
+  try {
+    const { data } = await axiosIns.get(`/api/patients/${props.patient.id}/consultations`)
+
+    consultations.value = data.data
+    loadError.value = false
+  }
+  catch (error) {
+    console.error('Error loading consultations:', error)
+    loadError.value = true
+  }
+  finally {
+    isLoading.value = false
+  }
+}
+
+watch(() => props.patient.id, fetchConsultations, { immediate: true })
 
 const items = computed<Record<string, any>[]>(() =>
-  (localPatient.allmeetings ?? []).map((m: any) => ({
+  consultations.value.map((m: any) => ({
     ...m,
     category_name: m.doctor?.doccat?.category_name ?? '-',
     doctor_name: m.doctor
@@ -24,6 +46,9 @@ const items = computed<Record<string, any>[]>(() =>
       : '-',
   })),
 )
+
+// Some of the forms are not this user's to read (cancelled ones have none to show)
+const hasLocked = computed(() => items.value.some(m => !m.can_open && !m.cancelled))
 
 const headers = [
   { title: 'Date', key: 'date_meeting', style: 'width:120px' },
@@ -62,6 +87,10 @@ function onChildLoaded(formId: number) {
 }
 
 function openDetails(item: Record<string, any>) {
+  // can_open comes from the API, which refuses the forms to anyone else
+  if (!item.can_open)
+    return
+
   selectedMeeting.value = { ...item }
   showTabs.value = true
   tab.value = 1
@@ -122,14 +151,44 @@ const selectedTele = computed(() => {
         Teleconsultations
       </h3>
 
+      <VAlert
+        v-if="loadError"
+        type="error"
+        variant="tonal"
+        class="mb-4"
+      >
+        Couldn't load the consultations.
+        <template #append>
+          <VBtn
+            size="small"
+            variant="text"
+            :loading="isLoading"
+            @click="fetchConsultations"
+          >
+            Retry
+          </VBtn>
+        </template>
+      </VAlert>
+
+      <VAlert
+        v-else-if="hasLocked"
+        type="info"
+        variant="tonal"
+        density="compact"
+        icon="tabler-lock"
+        class="mb-4"
+      >
+        Forms can be opened by the two people in the consultation, and by doctors who can see this patient.
+      </VAlert>
+
       <!-- Phones: one card per consultation -->
       <template v-if="smAndDown">
         <VCard
-          v-if="!items.length"
+          v-if="!items.length && !loadError"
           variant="tonal"
           class="pa-6 text-center text-medium-emphasis"
         >
-          No teleconsultations yet
+          {{ isLoading ? 'Loading…' : 'No teleconsultations yet' }}
         </VCard>
 
         <div
@@ -140,7 +199,7 @@ const selectedTele = computed(() => {
             v-for="item in items"
             :key="item.id"
             class="tele-card"
-            @click="openDetails(item)"
+            v-on="item.can_open ? { click: () => openDetails(item) } : {}"
           >
             <div class="tele-card__when">
               <VIcon
@@ -158,6 +217,15 @@ const selectedTele = computed(() => {
               >
                 Finished
               </VChip>
+              <VChip
+                v-if="item.cancelled"
+                size="x-small"
+                color="error"
+                label
+                class="ms-1"
+              >
+                Cancelled
+              </VChip>
             </div>
             <div class="tele-card__title">
               {{ item.title || 'No chief complaint' }}
@@ -166,6 +234,7 @@ const selectedTele = computed(() => {
               {{ item.category_name }} · {{ item.doctor_name }}
             </div>
             <VIcon
+              v-if="item.can_open"
               icon="tabler-chevron-right"
               class="tele-card__chevron text-disabled"
             />
@@ -178,6 +247,8 @@ const selectedTele = computed(() => {
         <VDataTable
           :headers="headers"
           :items="items"
+          :loading="isLoading"
+          no-data-text="No teleconsultations yet"
           class="rounded orange-table small-table"
           item-value="id"
           hover
@@ -198,6 +269,15 @@ const selectedTele = computed(() => {
             >
               Finished
             </VChip>
+            <VChip
+              v-if="item.cancelled"
+              size="x-small"
+              color="error"
+              label
+              class="ms-1"
+            >
+              Cancelled
+            </VChip>
           </template>
           <template #item.category_name="{ item }">
             <span class="d-flex text-left ms-5">{{ item.category_name }}</span>
@@ -210,6 +290,7 @@ const selectedTele = computed(() => {
           </template>
           <template #item.actions="{ item }">
             <VBtn
+              v-if="item.can_open"
               size="small"
               color="info"
               variant="text"

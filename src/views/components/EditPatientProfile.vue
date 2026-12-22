@@ -16,6 +16,9 @@ const profileformp = ref({
 });
 const isSaving = ref(false);
 
+// The record as last loaded, to go back to on Cancel. props.patient is only a list row.
+let loadedPatient: Record<string, any> = { ...props.patient };
+
 const religions = [
     { code: 'AGLIP', text: 'AGLIPAY' },
     { code: 'ALLY', text: 'ALLIANCE OF BIBLE CHRISTIAN COMMUNITIES' },
@@ -317,6 +320,8 @@ async function fetchPatientProfile(patientId) {
 
         // Clone all fields into profileformp.value
         profileformp.value = { ...data };
+        loadedPatient = { ...data };
+        canEdit.value = !!response.data.can_edit;
 
         // console.log("✅ Patient profile loaded:", profileformp.value);
 
@@ -378,9 +383,9 @@ async function saveChanges() {
         emit("close");
         isEditing.value = false;
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("❌ Error saving patient:", error);
-        errorMessage.value = "Failed to save patient information.";
+        errorMessage.value = error.response?.data?.message ?? "Failed to save patient information.";
         isError.value = true;
     } finally {
         isSaving.value = false;
@@ -390,7 +395,8 @@ async function saveChanges() {
 
 function cancelEdit() {
     // Restore original patient data to discard unsaved changes
-    Object.assign(profileformp.value, props.patient);
+    profileformp.value = { ...loadedPatient };
+    previewUrl.value = null;
     isEditing.value = false;
     emit("editing-changed", false);
 }
@@ -426,6 +432,8 @@ function onImageSelected(event: Event) {
 
 //lock fields
 const isEditing = ref(false);
+// From the API with the record: only the facility that added the patient (or an admin)
+const canEdit = ref<boolean>();
 
 onMounted(async () => {
     fetchPatientProfile(profileformp.value.id);
@@ -547,7 +555,7 @@ watch(
                         class="fab-fixed-botr mr-15" @click="cancelEdit" />
                 </template>
             </VTooltip>
-            <VTooltip v-if="isEditing == false" text="Edit" location="top">
+            <VTooltip v-if="isEditing == false && canEdit" text="Edit" location="top">
                 <template #activator="{ props }">
                     <VBtn v-bind="props" variant="tonal" color="success" icon="tabler-edit" size="48"
                         class="fab-fixed-botr" rounded @click="isEditing = true" />
@@ -559,6 +567,9 @@ watch(
                         Patient Profile
                     </VCol>
                 </VRow>
+                <VAlert v-if="canEdit === false" type="info" variant="tonal" density="compact" icon="tabler-eye" class="my-3">
+                    View only. The facility that added this patient can change these details.
+                </VAlert>
                 <VRow v-if="previewUrl">
                     <VCol cols="12" sm class="d-flex justify-center">
                         <VAvatar size="200" class="mx-auto elevation-1 avatar-border-blue" rounded="lg" variant="tonal">

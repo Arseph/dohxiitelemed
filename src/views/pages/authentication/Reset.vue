@@ -47,10 +47,10 @@ const submit = async () => {
     showAlert.value = true
     alertColor.value = 'primary'
     loadingButton.value = false
-  } catch (error) {
+  } catch (error: any) {
     alertColor.value = 'error'
     loadingButton.value = false
-    alertMessage.value = error.response.data.message
+    alertMessage.value = error.response?.data?.message ?? 'Something went wrong. Please try again.'
     showAlert.value = true
   }
 };
