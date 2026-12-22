@@ -87,6 +87,7 @@
 </template>
 <script lang="ts" setup>
 import { cStatus } from "@/components/snackbars/cStatus"
+import { useNotifications } from "@/composables/useNotifications"
 import { useUser } from "@/composables/useUser"
 import { axiosIns } from "@/plugins/axios"
 import { ref, watch } from "vue"
@@ -111,6 +112,7 @@ const initialData = {
 }
 const accountData = ref(structuredClone(initialData))
 const store = useStore()
+const { pushActive, enablePush } = useNotifications()
 
 // The user may load after this component mounts
 watch(user, (u) => {
@@ -131,6 +133,11 @@ const submit = async () => {
   } else {
     try {
       await axiosIns.post(`/api/employee/store/security`, accountData.value)
+
+      // The new password stopped notifications on every device; this one stays signed in
+      if (pushActive.value)
+        enablePush()
+
       await store.dispatch('auth/refreshUser')
       successMessage.value = 'Successfully saved Security'
       isSuccess.value = true

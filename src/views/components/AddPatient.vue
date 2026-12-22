@@ -7,6 +7,9 @@ import { VForm } from "vuetify/lib/components/index.mjs";
 const { isError, errorMessage, isSuccess, successMessage } = cStatus();
 const addpform = ref(null)
 
+// The list is saving the new patient: no second click until it answers
+defineProps<{ saving?: boolean }>();
+
 const emit = defineEmits([
   "selectedExisting",
   "addedNew",
@@ -223,8 +226,8 @@ const requiredValidator = (v) => !!v || 'This field is required'
       </VRow>
       <VRow v-if="isAddingNew">
         <VCol cols=" 12" class="d-flex justify-between mt-4">
-          <VBtn color="primary" @click="addPatient">Add Patient</VBtn>
-          <VBtn color="error" class="ml-2" @click="cancelAddNew">Cancel</VBtn>
+          <VBtn color="primary" :loading="saving" @click="addPatient">Add Patient</VBtn>
+          <VBtn color="error" class="ml-2" :disabled="saving" @click="cancelAddNew">Cancel</VBtn>
         </VCol>
       </VRow>
     </VCardText>

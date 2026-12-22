@@ -168,7 +168,11 @@ const remoteRecording = ref(false) // the host is recording — show the joiner 
 // edits over the same room as the call. Deliberately a plain object, not reactive —
 // the forms mount when the drawer opens, which is after onMounted has set `socket`,
 // and wrapping a Socket in a reactive proxy breaks its internals.
-const formSyncCtx: { socket: Socket | null } = { socket: null }
+const formSyncCtx = {
+  socket: null as Socket | null,
+  // eslint-disable-next-line @typescript-eslint/no-use-before-define
+  send: (event: string, payload?: unknown) => sendToRoom(event, payload),
+}
 
 provide('formSync', formSyncCtx)
 
@@ -269,6 +273,19 @@ const config: RTCConfiguration = {}
 const roomState = ref<'connecting' | 'joined' | 'refused'>('connecting')
 let callToken = ''
 
+// The signaling server drops messages from outside the room, so after a lost
+// connection they wait here until this side is back in it.
+let outbox: [event: string, payload: unknown][] = []
+
+const sendToRoom = (event: string, payload?: unknown) => {
+  if (roomState.value === 'joined')
+    socket.emit(event, payload)
+  else
+    outbox.push([event, payload])
+}
+
+let joinRetries = 0
+
 const joinRoom = async () => {
   roomState.value = 'connecting'
   try {
@@ -289,6 +306,24 @@ const joinRoom = async () => {
   }
   catch {
     roomState.value = 'refused'
+  }
+
+  if (roomState.value === 'joined') {
+    joinRetries = 0
+
+    const waiting = outbox
+
+    outbox = []
+    waiting.forEach(([event, payload]) => socket.emit(event, payload))
+  }
+  else if (!isStartDialog.value && (!isEnding || outbox.length) && socket.connected && joinRetries < 5) {
+    // Back online in mid-call (or with "end-call" still to send), but the API or the
+    // join didn't answer: try again
+    joinRetries++
+    setTimeout(() => {
+      if (roomState.value === 'refused' && socket.connected)
+        joinRoom()
+    }, 3000)
   }
 }
 
@@ -417,7 +452,7 @@ onMounted(async () => {
 
     await pc.setLocalDescription(answer)
 
-    socket.emit('answer', { answer })
+    sendToRoom('answer', { answer })
 
     // The other side just entered — tell them whether this call is being recorded.
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
@@ -509,7 +544,7 @@ function createPeerConnection() {
   // send ICE candidates to signaling
   peerConnection.onicecandidate = event => {
     if (event.candidate)
-      socket.emit('ice-candidate', { candidate: event.candidate })
+      sendToRoom('ice-candidate', { candidate: event.candidate })
   }
 
   // remote stream
@@ -729,7 +764,7 @@ async function startCall() {
 
     await pc.setLocalDescription(offer)
 
-    socket.emit('offer', { offer })
+    sendToRoom('offer', { offer })
     isStartDialog.value = false
 
     // Only the host records, and only when they switched it on.
@@ -859,7 +894,7 @@ const startRecording = () => {
 // Host only: tell the other side whether this call is being recorded.
 const announceRecording = () => {
   if (isHost.value && socket)
-    socket.emit('recording-state', { recording: isRecording.value })
+    sendToRoom('recording-state', { recording: isRecording.value })
 }
 
 const isProcessingVideo = ref(false)
@@ -876,7 +911,13 @@ const finishCall = () => {
   if (localStream)
     localStream.getTracks().forEach(t => t.stop())
   stopAudioMix()
-  if (socket)
+  if (!socket)
+    return
+
+  // Ended during a lost connection: let "end-call" go out first, if it comes back
+  if (outbox.length)
+    until(roomState).toBe('joined', { timeout: 20000 }).finally(() => socket.disconnect())
+  else
     socket.disconnect()
 }
 
@@ -984,6 +1025,15 @@ const stopRecordingThenPrompt = () => {
   mediaRecorder.stop()
 }
 
+let endAnnounced = false
+
+const announceEnd = () => {
+  if (endAnnounced)
+    return
+  endAnnounced = true
+  sendToRoom('end-call')
+}
+
 const stopCall = async () => {
   if (isEnding)
     return
@@ -998,8 +1048,31 @@ const stopCall = async () => {
     return
 
   isEnding = true
-  socket?.emit('end-call')
+
+  // Offline: only once the server has it (finishOnServer), so that the other side
+  // doesn't leave a consult that never got finished
+  if (roomState.value === 'joined')
+    announceEnd()
   stopRecordingThenPrompt()
+}
+
+// Marks the consult finished. Offline: keeps trying for half a minute.
+const finishOnServer = async (body: FormData | { consult_id: number }) => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await axiosIns.post('/api/stop-consult', body)
+      announceEnd()
+
+      return
+    }
+    catch (error: any) {
+      if (error?.response)
+        announceEnd()
+      if (error?.response || attempt === 10)
+        throw error
+      await new Promise(resolve => setTimeout(resolve, 3000))
+    }
+  }
 }
 
 // Step 2b: user chose to skip upload
@@ -1016,12 +1089,16 @@ const endCallWithoutUpload = async () => {
   isProcessingVideo.value = true
 
   try {
-    await axiosIns.post('/api/stop-consult', { consult_id: Number(props.conid) })
+    await finishOnServer({ consult_id: Number(props.conid) })
   }
   catch (error) {
     const err = error as { response?: { data?: unknown } }
 
     console.error(err.response?.data || error)
+    if (!err.response) {
+      errorMessage.value = 'Can\'t reach the server, so the end of this call wasn\'t saved. Once you are back online, open it again and press End, or it closes by itself later.'
+      isError.value = true
+    }
   }
   finally {
     isProcessingVideo.value = false
@@ -1047,7 +1124,7 @@ const endCallWithUpload = async () => {
   formData.append('video', pendingBlob, 'video-conference.webm')
 
   try {
-    await axiosIns.post('/api/stop-consult', formData)
+    await finishOnServer(formData)
     successMessage.value = 'Recording uploaded successfully.'
     isSuccess.value = true
   }

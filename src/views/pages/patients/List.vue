@@ -140,6 +140,9 @@ watch([searchTerm, smAndDown], fromFirstPage)
 // After a save: the table stays on its page, the cards start over
 const refresh = () => smAndDown.value ? fromFirstPage() : fetchPatients()
 
+// A page that failed to load is asked for again, not skipped
+const showMore = () => loadError.value ? fetchPatients() : page.value++
+
 function openProfileDialog(patient: PatientRow) {
   selectedPatient.value = patient
   showProfileDialog.value = true
@@ -150,7 +153,12 @@ function handleAddPatientExisting(patient: any) {
   openProfileDialog(toRow(patient))
 }
 
+const isSavingPatient = ref(false)
+
 async function handleAddPatientNew(patient: any) {
+  if (isSavingPatient.value)
+    return
+  isSavingPatient.value = true
   try {
     await axiosIns.post('/api/patients/store-or-update', patient)
 
@@ -165,6 +173,9 @@ async function handleAddPatientNew(patient: any) {
     // e.g. "Patient already exists in list"; the dialog stays open to correct it
     errorMessage.value = error.response?.data?.message ?? 'Failed to save patient.'
     isError.value = true
+  }
+  finally {
+    isSavingPatient.value = false
   }
 }
 
@@ -324,7 +335,7 @@ onMounted(fetchPatients)
           color="primary"
           block
           :loading="isLoading"
-          @click="page++"
+          @click="showMore"
         >
           Show more ({{ total - patients.length }} left)
         </VBtn>
@@ -408,6 +419,7 @@ onMounted(fetchPatients)
 
         <VCardText>
           <AddPatient
+            :saving="isSavingPatient"
             @selected-existing="handleAddPatientExisting"
             @added-new="handleAddPatientNew"
           />
